@@ -829,6 +829,7 @@ export function runAgyPrint({
       }, timeoutMs + 5000);
     }
 
+    let lastResponseStepIndex = -1;
     const handleLine = (rawLine) => {
       const line = String(rawLine || "").trim();
       if (!line) return;
@@ -857,6 +858,15 @@ export function runAgyPrint({
         }
         if (su.step_type === "agent_response" && typeof su.text_delta === "string" && su.text_delta) {
           syncTranscriptThinking(false);
+          const stepIdx = Number.isFinite(Number(su.step_index)) ? Number(su.step_index) : -1;
+          if (stepIdx !== -1 && lastResponseStepIndex !== -1 && stepIdx !== lastResponseStepIndex) {
+            const sep = streamText.endsWith("\n\n") ? "" : (streamText.endsWith("\n") ? "\n" : "\n\n");
+            if (sep) {
+              if (streamText.length < 4 * 1024 * 1024) streamText += sep;
+              emit({ type: "delta", text: sep });
+            }
+          }
+          if (stepIdx !== -1) lastResponseStepIndex = stepIdx;
           if (streamText.length < 4 * 1024 * 1024) streamText += su.text_delta;
           emit({ type: "delta", text: su.text_delta });
         } else if (
