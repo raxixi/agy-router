@@ -235,7 +235,12 @@ export async function handleAnthropicMessages(req, res, { body, keyInfo, request
   req.on("aborted", onDisconnect);
   res.on("close", onDisconnect);
 
+  let heartbeatTimer = null;
   const cleanup = () => {
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
     req.off("aborted", onDisconnect);
     res.off("close", onDisconnect);
   };
@@ -295,6 +300,18 @@ export async function handleAnthropicMessages(req, res, { body, keyInfo, request
     });
     blockStarted = true;
   };
+
+  if (stream) {
+    heartbeatTimer = setInterval(() => {
+      if (res.writableEnded || res.destroyed || abortController.signal.aborted) {
+        cleanup();
+        return;
+      }
+      ensureSseStarted();
+      try { res.write(": keepalive\n\n"); } catch {}
+    }, 15_000);
+    if (typeof heartbeatTimer.unref === "function") heartbeatTimer.unref();
+  }
 
   try {
     const result = await runInference({

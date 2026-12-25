@@ -349,7 +349,12 @@ export async function handleOpenAiChatCompletions(req, res, { body, keyInfo, req
   req.on("aborted", onDisconnect);
   res.on("close", onDisconnect);
 
+  let heartbeatTimer = null;
   const cleanup = () => {
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
     req.off("aborted", onDisconnect);
     res.off("close", onDisconnect);
   };
@@ -399,6 +404,18 @@ export async function handleOpenAiChatCompletions(req, res, { body, keyInfo, req
       choices: [{ index: 0, delta: { role: "assistant" }, finish_reason: null }]
     });
   };
+
+  if (stream) {
+    heartbeatTimer = setInterval(() => {
+      if (res.writableEnded || res.destroyed || abortController.signal.aborted) {
+        cleanup();
+        return;
+      }
+      ensureSseStarted();
+      try { res.write(": keepalive\n\n"); } catch {}
+    }, 15_000);
+    if (typeof heartbeatTimer.unref === "function") heartbeatTimer.unref();
+  }
 
   try {
     const result = await runInference({
