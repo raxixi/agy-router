@@ -2,6 +2,22 @@
 
 Gateway API **OpenAI-compatible** (`/v1/chat/completions`, `/v1/models`) & **Anthropic-compatible** (`/v1/messages`) di atas **Google Antigravity CLI (`agy`)**, lengkap dengan dashboard web mobile-friendly, multi-akun terisolasi, ekstraksi `reasoning_content` (thinking), dan **Cloudflare Quick Tunnel (`trycloudflare.com`)**.
 
+## Kebutuhan Sistem & Pemakaian Resource
+
+| Aspek | Minimum | Rekomendasi |
+|---|---|---|
+| **Node.js** | `>= 20` (zero-dependency, tanpa `npm install`) | `20 LTS` / `22+` |
+| **OS** | Linux (VPS), macOS, Termux/Android | Linux VPS / HP Server 24/7 |
+| **RAM** | `512 MB` (total sistem) | `1 GB+` (nyaman saat `agy` spawn) |
+| **CPU** | `1 vCPU` | `1–2 vCPU` |
+| **Storage** | `~50 MB` (+ ruang cache/profil `agy`) | `500 MB+` |
+| **Dependensi** | `git`, `agy` CLI | + `cloudflared` (opsional, Quick Tunnel) |
+
+**Pemakaian Saat Idle (terukur lokal, tanpa request aktif):**
+- **RAM `agy-router` (Node.js):** **~`56 MB` RSS** (tanpa `agy` child process; proses `agy` hanya di-spawn saat ada request masuk lalu langsung keluar).
+- **CPU saat idle:** **`< 1%`** (zero polling berat; hanya HTTP listener + event loop Node.js).
+- **Konsumsi tambahan saat ada request:** sementara naik sesuai proses `agy` CLI per request yang aktif (mode default `singleActiveAccount: true`).
+
 ## Alur Setup Lengkap
 
 ```text
