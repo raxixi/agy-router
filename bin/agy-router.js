@@ -14,13 +14,11 @@ const ROOT_DIR = path.resolve(__dirname, "..");
 const ENV_PATH = path.join(ROOT_DIR, ".env");
 const DATA_DIR = path.resolve(process.env.AGY_ROUTER_DATA_DIR || path.join(ROOT_DIR, "data"));
 const ACCOUNTS_PATH = path.join(DATA_DIR, "accounts.json");
-const PROFILES_DIR = path.join(DATA_DIR, "profiles");
 const PID_PATH = path.join(DATA_DIR, "agy-router.pid");
 const LOG_PATH = path.join(DATA_DIR, "agy-router.log");
 const LOCAL_TOKEN_PATH = path.join(DATA_DIR, ".admin-token");
 const SERVICE_NAME = "agy-router.service";
 const SYSTEMD_UNIT_PATH = `/etc/systemd/system/${SERVICE_NAME}`;
-const TOKEN_REL_PATH = path.join(".gemini", "antigravity-cli", "antigravity-oauth-token-unified");
 
 const isTTY = Boolean(output.isTTY);
 const C = isTTY
@@ -237,107 +235,6 @@ function loadAccounts() {
   }
 }
 
-function saveAccounts(list) {
-  fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
-  fs.writeFileSync(ACCOUNTS_PATH, JSON.stringify({ accounts: list }, null, 2) + "\n", {
-    mode: 0o600,
-  });
-  try {
-    fs.chmodSync(ACCOUNTS_PATH, 0o600);
-  } catch {}
-}
-
-function detectAgyWebVaults() {
-  const candidates = [
-    path.join(os.homedir(), "agy-web", "data", "agy_vault.json"),
-    "/opt/agy-web/data/agy_vault.json",
-    path.resolve(ROOT_DIR, "..", "agy-web", "data", "agy_vault.json"),
-  ];
-  const seen = new Set();
-  const found = [];
-  for (const c of candidates) {
-    const abs = path.resolve(c);
-    if (seen.has(abs)) continue;
-    seen.add(abs);
-    if (fs.existsSync(abs)) found.push(abs);
-  }
-  return found;
-}
-
-function importFromVault(vaultPath) {
-  if (!vaultPath || !fs.existsSync(vaultPath)) {
-    throw new Error(`File vault tidak ditemukan: ${vaultPath}`);
-  }
-  const vault = JSON.parse(fs.readFileSync(vaultPath, "utf8"));
-  const vaultAccounts = Array.isArray(vault?.accounts) ? vault.accounts : [];
-  if (vaultAccounts.length === 0) {
-    return { added: [], skipped: [], total: 0 };
-  }
-
-  fs.mkdirSync(PROFILES_DIR, { recursive: true, mode: 0o700 });
-  const existing = loadAccounts();
-  const existingKeys = new Set(
-    existing.map((a) => String(a.label || "").trim().toLowerCase()).filter(Boolean),
-  );
-
-  const added = [];
-  const skipped = [];
-  for (const a of vaultAccounts) {
-    const email = String(a?.email || "").trim();
-    const tokenJson = a?.tokenJson;
-    if (!email || !tokenJson) {
-      skipped.push(email || "(tanpa email)");
-      continue;
-    }
-    const label = email.split("@")[0].trim() || email;
-    if (existingKeys.has(label.toLowerCase()) || existingKeys.has(email.toLowerCase())) {
-      skipped.push(email);
-      continue;
-    }
-    const id = `acc-${crypto.randomBytes(4).toString("hex")}`;
-    const profileDir = path.join(PROFILES_DIR, id);
-    const tokPath = path.join(profileDir, TOKEN_REL_PATH);
-    fs.mkdirSync(path.dirname(tokPath), { recursive: true, mode: 0o700 });
-    try {
-      fs.chmodSync(profileDir, 0o700);
-      fs.chmodSync(path.join(profileDir, ".gemini"), 0o700);
-      fs.chmodSync(path.dirname(tokPath), 0o700);
-    } catch {}
-    const tokText = typeof tokenJson === "string" ? tokenJson : JSON.stringify(tokenJson);
-    fs.writeFileSync(tokPath, tokText, { mode: 0o600 });
-    try {
-      fs.chmodSync(tokPath, 0o600);
-    } catch {}
-
-    const rec = {
-      id,
-      label,
-      isDefault: false,
-      isolated: true,
-      homeDir: profileDir,
-      profileDir,
-      enabled: false,
-      priority: 50,
-      weight: 10,
-      createdAt: new Date().toISOString(),
-      lastUsedAt: null,
-      totalRequests: 0,
-      lastError: "",
-    };
-    if (a.tier) {
-      rec.tier = a.tier;
-      rec.tierSource = "agy-web";
-    }
-    existing.push(rec);
-    existingKeys.add(label.toLowerCase());
-    existingKeys.add(email.toLowerCase());
-    added.push({ id, label, email, tier: a.tier || "" });
-  }
-
-  if (added.length > 0) saveAccounts(existing);
-  return { added, skipped, total: vaultAccounts.length };
-}
-
 function buildSystemdUnit(cfg) {
   const nodeBin = process.execPath || "/usr/bin/node";
   return `[Unit]
@@ -486,8 +383,7 @@ function cmdAccounts() {
   const accounts = loadAccounts();
   banner("Daftar Akun AGY Router", `${accounts.length} akun terdaftar`);
   if (accounts.length === 0) {
-    console.log(`\n  ${C.dim}Belum ada akun. Import dari AGY Web dengan:${C.reset}`);
-    console.log(`    ${C.cyan}agy-router import${C.reset}\n`);
+    console.log(`\n  ${C.dim}Belum ada akun terdaftar. Tambahkan akun lewat Web UI.${C.reset}\n`);
     return;
   }
   console.log("");
@@ -499,30 +395,7 @@ function cmdAccounts() {
     console.log(`  • ${C.bold}${a.label}${C.reset}${tier} ${kind}`);
     console.log(`    ID: ${C.dim}${a.id}${C.reset}  |  Status: ${status}  |  Req: ${reqs}`);
   }
-  console.log(`\n  Import akun dari AGY Web: ${C.cyan}agy-router import${C.reset}\n`);
-}
-
-function cmdImport(args) {
-  const customPath = args[0] ? path.resolve(args[0]) : "";
-  const vaults = customPath ? [customPath] : detectAgyWebVaults();
-  if (vaults.length === 0) {
-    fail("Tidak menemukan agy_vault.json. Kirim path manual: agy-router import <path/ke/agy_vault.json>");
-  }
-  const target = vaults[0];
-  info(`Membaca vault dari ${target}...`);
-  const res = importFromVault(target);
-  if (res.added.length > 0) {
-    ok(`${res.added.length} akun baru berhasil di-import (chmod 0600):`);
-    for (const a of res.added) {
-      console.log(`  ${C.green}+${C.reset} ${a.label} (${a.email})${a.tier ? ` [${a.tier}]` : ""} → ${C.dim}${a.id}${C.reset}`);
-    }
-  } else {
-    info("Tidak ada akun baru untuk di-import.");
-  }
-  if (res.skipped.length > 0) {
-    console.log(`  ${C.dim}Dilewati (sudah ada/kosong): ${res.skipped.length}${C.reset}`);
-  }
-  console.log(`\n  Catatan: akun baru disimpan ${C.dim}nonaktif${C.reset} agar tidak bentrok dengan mode single-active. Aktifkan lewat Web UI.\n`);
+  console.log("");
 }
 
 function cmdKey(args) {
@@ -653,7 +526,6 @@ async function cmdSetup(existingRl = null) {
   const linked = ensureBinSymlink();
   const cfg = effectiveConfig();
   const accounts = loadAccounts();
-  const vaults = detectAgyWebVaults();
   const rl = existingRl || readline.createInterface({ input, output });
 
   try {
@@ -731,17 +603,7 @@ async function cmdSetup(existingRl = null) {
     removeStaleLocalToken();
     ok(`Konfigurasi tersimpan di ${ENV_PATH} (chmod 0600).`);
 
-    if (vaults.length > 0) {
-      console.log(`\n${C.bold}4) Import Akun AGY Web${C.reset}`);
-      console.log(`   Ditemukan vault: ${C.cyan}${vaults[0]}${C.reset}`);
-      if (await askYesNo(rl, "   Import akun baru dari AGY Web sekarang?", true)) {
-        const res = importFromVault(vaults[0]);
-        if (res.added.length > 0) ok(`${res.added.length} akun baru ditambahkan.`);
-        else info(`Semua akun sudah ada (${res.skipped.length} dilewati).`);
-      }
-    }
-
-    console.log(`\n${C.bold}5) Jalankan Service${C.reset}`);
+    console.log(`\n${C.bold}4) Jalankan Service${C.reset}`);
     const isRoot = process.getuid ? process.getuid() === 0 : false;
     const hasSysctl = !isTermux() && spawnSync("which", ["systemctl"], { encoding: "utf8" }).status === 0;
     if (isRoot && hasSysctl) {
@@ -788,12 +650,12 @@ async function cmdMenu() {
 
       banner("AGY Router", `${platformLabel()} · :${cfg.port} · ${accounts.length} akun`);
       console.log(`  Status: ${stateTag}  ${C.dim}(http://${cfg.host}:${cfg.port})${C.reset}\n`);
-      console.log(`  ${C.cyan}[1]${C.reset} Setup Wizard interaktif (.env, key, import)`);
+      console.log(`  ${C.cyan}[1]${C.reset} Setup Wizard interaktif (.env, key, service)`);
       console.log(`  ${C.cyan}[2]${C.reset} ${running ? "Restart" : "Start"} service`);
       console.log(`  ${C.cyan}[3]${C.reset} Stop service`);
       console.log(`  ${C.cyan}[4]${C.reset} Cek Status & Health`);
       console.log(`  ${C.cyan}[5]${C.reset} Lihat / Reset Admin Key`);
-      console.log(`  ${C.cyan}[6]${C.reset} Daftar Akun / Import dari AGY Web`);
+      console.log(`  ${C.cyan}[6]${C.reset} Lihat Daftar Akun`);
       console.log(`  ${C.cyan}[7]${C.reset} Cloudflare Quick Tunnel (status/start/stop)`);
       console.log(`  ${C.cyan}[8]${C.reset} Lihat Log (40 baris terakhir)`);
       console.log(`  ${C.cyan}[9]${C.reset} Update dari GitHub`);
@@ -813,10 +675,6 @@ async function cmdMenu() {
         cmdKey([sub === "r" ? "reset" : "show"]);
       } else if (pick === "6") {
         cmdAccounts();
-        const vaults = detectAgyWebVaults();
-        if (vaults.length > 0 && (await askYesNo(rl, "  Import akun baru dari AGY Web sekarang?", false))) {
-          cmdImport([vaults[0]]);
-        }
       } else if (pick === "7") {
         const sub = (await rl.question(`  Tunnel: [s] status / [1] start / [0] stop ${C.dim}[s]${C.reset}: `)).trim().toLowerCase();
         const action = sub === "1" || sub === "start" ? "start" : sub === "0" || sub === "stop" ? "stop" : "status";
@@ -853,11 +711,10 @@ ${C.bold}AGY Router CLI${C.reset}
 
 Penggunaan:
   ${C.cyan}agy-router${C.reset}                             Menu interaktif (saat di terminal)
-  ${C.cyan}agy-router setup${C.reset}                       Wizard setup interaktif (.env, key, import)
+  ${C.cyan}agy-router setup${C.reset}                       Wizard setup interaktif (.env, key, service)
   ${C.cyan}agy-router start | stop | restart${C.reset}      Kontrol service
   ${C.cyan}agy-router status${C.reset}                      Status service, port, health & akun
   ${C.cyan}agy-router accounts${C.reset}                    Daftar akun terdaftar
-  ${C.cyan}agy-router import [vault.json]${C.reset}         Import akun dari AGY Web (auto-detek)
   ${C.cyan}agy-router key [show|reset|set <key>]${C.reset}  Kelola Admin Key
   ${C.cyan}agy-router logs [-f] [-n 100]${C.reset}          Lihat log service
   ${C.cyan}agy-router tunnel [status|start|stop]${C.reset}  Kontrol Cloudflare Quick Tunnel
@@ -897,9 +754,6 @@ async function main() {
     case "account":
     case "list":
       cmdAccounts();
-      break;
-    case "import":
-      cmdImport(rest);
       break;
     case "key":
     case "admin-key":
