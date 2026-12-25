@@ -18,6 +18,7 @@ import {
 import { loadConfig } from "./config.js";
 import { createRouterEngine } from "./router-engine.js";
 import { createQuickTunnelManager } from "./quick-tunnel.js";
+import { getRegisteredMedia, rewriteLocalMediaPaths } from "./media-store.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -846,6 +847,23 @@ export function createRouterServer(customConfig = null, customDeps = null) {
     const pathname = url.pathname;
     const method = String(req.method || "GET").toUpperCase();
 
+    // Public token-gated media route (serves generated images/videos/audio from agy CLI)
+    const mediaMatch = pathname.match(/^\/media\/([a-f0-9]{24}\.[a-z0-9]{2,5})$/i);
+    if (mediaMatch && (method === "GET" || method === "HEAD")) {
+      const rec = getRegisteredMedia(mediaMatch[1]);
+      if (!rec) return sendJson(res, 404, { ok: false, error: "Media not found or expired." });
+      res.writeHead(200, {
+        "Content-Type": rec.mime,
+        "Content-Length": String(rec.size),
+        "Cache-Control": "private, max-age=86400",
+        ...SECURITY_HEADERS,
+      });
+      if (method === "HEAD") return res.end();
+      const rs = fs.createReadStream(rec.filePath);
+      rs.on("error", () => { try { res.end(); } catch {} });
+      return rs.pipe(res);
+    }
+
     // Public minimal health endpoint
     if (pathname === "/health" && (method === "GET" || method === "HEAD")) {
       const payload = {
@@ -900,11 +918,33 @@ export function createRouterServer(customConfig = null, customDeps = null) {
           return failAuth(keyCheck.status || 401, keyCheck.error || "Invalid API key.", keyCheck.type || "authentication_error", keyCheck.code || "invalid_api_key");
         }
         const requestId = `req_${crypto.randomBytes(8).toString("hex")}`;
+        const mediaBaseUrl = deriveBaseUrl(req, config, {});
+        const runInferenceWithMedia = async (params) => {
+          const origOnDelta = params.onDelta;
+          const res = await core.runInference(params);
+          if (res && typeof res.text === "string") {
+            const rewritten = rewriteLocalMediaPaths(res.text, mediaBaseUrl);
+            if (rewritten !== res.text) {
+              res.text = rewritten;
+              if (params.stream && typeof origOnDelta === "function") {
+                const mediaUrls = [...rewritten.matchAll(/https?:\/\/[^\s)"'<>]+\/media\/[a-f0-9]{24}\.[a-z0-9]{2,5}/gi)].map((m) => m[0]);
+                const unique = [...new Set(mediaUrls)];
+                if (unique.length) {
+                  origOnDelta("\n\n" + unique.map((u) => {
+                    const isImg = /\.(jpg|jpeg|png|webp|gif)$/i.test(u);
+                    return isImg ? `![Media](${u})` : `[Unduh Media](${u})`;
+                  }).join("\n"));
+                }
+              }
+            }
+          }
+          return res;
+        };
         return handleOpenAiChatCompletions(req, res, {
           body: { ...parsed.value, model: effectiveModel },
           keyInfo: keyCheck.keyRecord || keyCheck.key,
           requestId,
-          runInference: core.runInference,
+          runInference: runInferenceWithMedia,
           getDefaultModel: core.getDefaultModel
         });
       }
