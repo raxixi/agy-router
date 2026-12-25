@@ -1164,7 +1164,8 @@ export function createRouterServer(customConfig = null, customDeps = null) {
           if (result.updated) {
             setTimeout(() => {
               try { quickTunnel.stop(); } catch {}
-              process.exit(0);
+              // Exit non-zero (EX_TEMPFAIL) so systemd Restart=on-failure auto-restarts the service.
+              process.exit(75);
             }, 600);
           }
           return;
