@@ -72,6 +72,34 @@ export const DENY_ALL_TOOLS = Object.freeze([
   "write_to_file", "write_to_file(*)",
 ]);
 
+export function buildEffectiveDenyTools(env = process.env) {
+  const allowImageGen = ["1", "true", "yes"].includes(String(env.AGY_ROUTER_ALLOW_IMAGE_GEN || "").trim().toLowerCase());
+  const allowSubagents = ["1", "true", "yes"].includes(String(env.AGY_ROUTER_ALLOW_SUBAGENTS || "").trim().toLowerCase());
+  const allow = new Set();
+  if (allowImageGen) {
+    allow.add("generate_image");
+    allow.add("generate_image(*)");
+  }
+  if (allowSubagents) {
+    allow.add("invoke_subagent");
+    allow.add("invoke_subagent(*)");
+    allow.add("manage_subagents");
+    allow.add("manage_subagents(*)");
+    allow.add("send_message");
+    allow.add("send_message(*)");
+  }
+  if (allow.size === 0) return DENY_ALL_TOOLS;
+  return DENY_ALL_TOOLS.filter((t) => !allow.has(t));
+}
+
+export function buildDenyToolsSettingsJson(env = process.env) {
+  return JSON.stringify({
+    permissions: {
+      deny: buildEffectiveDenyTools(env),
+    },
+  });
+}
+
 export const DENY_ALL_TOOLS_SETTINGS_JSON = JSON.stringify({
   permissions: {
     deny: DENY_ALL_TOOLS,
@@ -616,7 +644,7 @@ export function runAgyPrint({
     args.push("--output-format", "stream-json");
     args.push("--model", safeModel);
     if (safeEffort) args.push("--effort", safeEffort);
-    if (denyTools) args.push("--settings", DENY_ALL_TOOLS_SETTINGS_JSON);
+    if (denyTools) args.push("--settings", buildDenyToolsSettingsJson(process.env));
     if (timeoutMs > 0) {
       const sec = Math.max(5, Math.ceil(timeoutMs / 1000));
       args.push("--print-timeout", `${sec}s`);

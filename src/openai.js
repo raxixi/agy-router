@@ -5,11 +5,16 @@ import path from "node:path";
 
 const UPLOAD_DIR = path.join(os.tmpdir(), "agy-router-uploads");
 
-function saveDataUrlToTemp(rawUrl) {
+export function saveDataUrlToTemp(rawUrl) {
   const m = String(rawUrl || "").match(/^data:([a-zA-Z0-9.+/-]+);base64,(.+)$/s);
   if (!m) return null;
-  const mime = m[1].toLowerCase();
-  const b64 = m[2].replace(/\s+/g, "");
+  return saveBase64ToTemp(m[1], m[2]);
+}
+
+export function saveBase64ToTemp(rawMime, rawBase64) {
+  const mime = String(rawMime || "application/octet-stream").toLowerCase().trim();
+  const b64 = String(rawBase64 || "").replace(/\s+/g, "");
+  if (!b64) return null;
   const extMap = {
     "image/jpeg": "jpg",
     "image/jpg": "jpg",
@@ -17,6 +22,9 @@ function saveDataUrlToTemp(rawUrl) {
     "image/webp": "webp",
     "image/gif": "gif",
     "application/pdf": "pdf",
+    "text/plain": "txt",
+    "text/markdown": "md",
+    "application/json": "json",
   };
   const ext = extMap[mime] || mime.split("/")[1]?.replace(/[^a-z0-9]/g, "") || "bin";
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });

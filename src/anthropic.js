@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { saveBase64ToTemp } from "./openai.js";
 import { estimateTokensFromText } from "./openai.js";
 
 /**
@@ -98,9 +99,37 @@ export function extractAnthropicContent(content) {
     if (type === "text" && typeof block.text === "string") {
       out.push(block.text);
     } else if (type === "image") {
-      out.push("[image attachment omitted]");
+      const src = block.source && typeof block.source === "object" ? block.source : {};
+      if (src.type === "base64" && src.data) {
+        try {
+          const savedPath = saveBase64ToTemp(src.media_type || "image/png", src.data);
+          out.push(savedPath
+            ? `[Lampiran gambar tersimpan di: ${savedPath} — gunakan tool read_file pada path tersebut untuk melihat isinya]`
+            : "[image attachment omitted]");
+        } catch {
+          out.push("[image attachment omitted]");
+        }
+      } else if (src.type === "url" && src.url) {
+        out.push(`[image: ${String(src.url).slice(0, 200)}]`);
+      } else {
+        out.push("[image attachment omitted]");
+      }
     } else if (type === "document") {
-      out.push("[document attachment omitted]");
+      const src = block.source && typeof block.source === "object" ? block.source : {};
+      if (src.type === "text" && typeof src.data === "string") {
+        out.push(src.data.slice(0, 64_000));
+      } else if (src.type === "base64" && src.data) {
+        try {
+          const savedPath = saveBase64ToTemp(src.media_type || "application/octet-stream", src.data);
+          out.push(savedPath
+            ? `[Lampiran dokumen tersimpan di: ${savedPath} — gunakan tool read_file pada path tersebut untuk membacanya]`
+            : "[document attachment omitted]");
+        } catch {
+          out.push("[document attachment omitted]");
+        }
+      } else {
+        out.push("[document attachment omitted]");
+      }
     } else if (type === "tool_use") {
       const name = String(block.name || "tool").slice(0, 80);
       const inputStr = block.input !== undefined ? JSON.stringify(block.input).slice(0, 500) : "{}";
