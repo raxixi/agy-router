@@ -75,6 +75,7 @@ export const DENY_ALL_TOOLS = Object.freeze([
 export function buildEffectiveDenyTools(env = process.env) {
   const allowImageGen = ["1", "true", "yes"].includes(String(env.AGY_ROUTER_ALLOW_IMAGE_GEN || "").trim().toLowerCase());
   const allowSubagents = ["1", "true", "yes"].includes(String(env.AGY_ROUTER_ALLOW_SUBAGENTS || "").trim().toLowerCase());
+  const allowHostTools = ["1", "true", "yes"].includes(String(env.AGY_ROUTER_ALLOW_HOST_TOOLS || "").trim().toLowerCase());
   const allow = new Set();
   if (allowImageGen) {
     allow.add("generate_image");
@@ -87,6 +88,23 @@ export function buildEffectiveDenyTools(env = process.env) {
     allow.add("manage_subagents(*)");
     allow.add("send_message");
     allow.add("send_message(*)");
+  }
+  if (allowHostTools) {
+    for (const name of [
+      "run_command",
+      "command",
+      "command_status",
+      "send_command_input",
+      "edit_file",
+      "replace_file_content",
+      "multi_replace_file_content",
+      "sed_file",
+      "write_file",
+      "write_to_file",
+    ]) {
+      allow.add(name);
+      allow.add(`${name}(*)`);
+    }
   }
   if (allow.size === 0) return DENY_ALL_TOOLS;
   return DENY_ALL_TOOLS.filter((t) => !allow.has(t));
