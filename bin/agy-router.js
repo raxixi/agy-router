@@ -2,6 +2,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
@@ -12,23 +13,39 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..");
 const ENV_PATH = path.join(ROOT_DIR, ".env");
 const DATA_DIR = path.resolve(process.env.AGY_ROUTER_DATA_DIR || path.join(ROOT_DIR, "data"));
+const ACCOUNTS_PATH = path.join(DATA_DIR, "accounts.json");
+const PROFILES_DIR = path.join(DATA_DIR, "profiles");
 const PID_PATH = path.join(DATA_DIR, "agy-router.pid");
 const LOG_PATH = path.join(DATA_DIR, "agy-router.log");
 const LOCAL_TOKEN_PATH = path.join(DATA_DIR, ".admin-token");
 const SERVICE_NAME = "agy-router.service";
 const SYSTEMD_UNIT_PATH = `/etc/systemd/system/${SERVICE_NAME}`;
-const BIN_LINK_PATH = "/usr/local/bin/agy-router";
+const TOKEN_REL_PATH = path.join(".gemini", "antigravity-cli", "antigravity-oauth-token-unified");
 
-const C = {
-  reset: "\x1b[0m",
-  bold: "\x1b[1m",
-  dim: "\x1b[2m",
-  red: "\x1b[31m",
-  green: "\x1b[32m",
-  yellow: "\x1b[33m",
-  blue: "\x1b[34m",
-  cyan: "\x1b[36m",
-};
+const isTTY = Boolean(output.isTTY);
+const C = isTTY
+  ? {
+      reset: "\x1b[0m",
+      bold: "\x1b[1m",
+      dim: "\x1b[2m",
+      red: "\x1b[31m",
+      green: "\x1b[32m",
+      yellow: "\x1b[33m",
+      blue: "\x1b[34m",
+      magenta: "\x1b[35m",
+      cyan: "\x1b[36m",
+    }
+  : {
+      reset: "",
+      bold: "",
+      dim: "",
+      red: "",
+      green: "",
+      yellow: "",
+      blue: "",
+      magenta: "",
+      cyan: "",
+    };
 
 const info = (msg) => console.log(`${C.blue}[agy-router]${C.reset} ${msg}`);
 const ok = (msg) => console.log(`${C.green}[ok]${C.reset} ${msg}`);
@@ -37,6 +54,42 @@ const fail = (msg) => {
   console.error(`${C.red}[error]${C.reset} ${msg}`);
   process.exit(1);
 };
+
+function line(ch = "─", n = 48) {
+  return ch.repeat(n);
+}
+
+function banner(title, subtitle = "") {
+  const w = 48;
+  console.log(`\n${C.cyan}╭${line("─", w)}╮${C.reset}`);
+  const tPad = Math.max(0, w - 2 - title.length);
+  console.log(`${C.cyan}│${C.reset} ${C.bold}${title}${C.reset}${" ".repeat(tPad)} ${C.cyan}│${C.reset}`);
+  if (subtitle) {
+    const s = subtitle.slice(0, w - 2);
+    const sPad = Math.max(0, w - 2 - s.length);
+    console.log(`${C.cyan}│${C.reset} ${C.dim}${s}${C.reset}${" ".repeat(sPad)} ${C.cyan}│${C.reset}`);
+  }
+  console.log(`${C.cyan}╰${line("─", w)}╯${C.reset}`);
+}
+
+function isTermux() {
+  return Boolean(
+    process.env.TERMUX_VERSION ||
+      (process.env.PREFIX && process.env.PREFIX.includes("com.termux")),
+  );
+}
+
+function platformLabel() {
+  if (isTermux()) return "Termux / Android";
+  return `${os.platform()} (${os.arch()})`;
+}
+
+function preferredBinDir() {
+  if (process.env.PREFIX && fs.existsSync(path.join(process.env.PREFIX, "bin"))) {
+    return path.join(process.env.PREFIX, "bin");
+  }
+  return "/usr/local/bin";
+}
 
 function readEnvMap() {
   try {
@@ -69,7 +122,27 @@ function writeEnvMap(map) {
     }
   }
   fs.writeFileSync(ENV_PATH, lines.join("\n") + "\n", { mode: 0o600 });
-  try { fs.chmodSync(ENV_PATH, 0o600); } catch {}
+  try {
+    fs.chmodSync(ENV_PATH, 0o600);
+  } catch {}
+}
+
+function detectAgyBin() {
+  const r = spawnSync(os.platform() === "win32" ? "where" : "which", ["agy"], {
+    encoding: "utf8",
+  });
+  const found = String(r.stdout || "").trim().split(/\r?\n/)[0];
+  if (found && fs.existsSync(found)) return found;
+  const candidates = [
+    process.env.PREFIX ? path.join(process.env.PREFIX, "bin", "agy") : "",
+    path.join(os.homedir(), ".local", "bin", "agy"),
+    "/usr/local/bin/agy",
+    "/usr/bin/agy",
+  ].filter(Boolean);
+  for (const c of candidates) {
+    if (fs.existsSync(c)) return c;
+  }
+  return candidates[0] || "agy";
 }
 
 function effectiveConfig() {
@@ -84,16 +157,8 @@ function effectiveConfig() {
   };
 }
 
-function detectAgyBin() {
-  const r = spawnSync("which", ["agy"], { encoding: "utf8" });
-  const found = String(r.stdout || "").trim().split("\n")[0];
-  if (found && fs.existsSync(found)) return found;
-  if (fs.existsSync("/usr/local/bin/agy")) return "/usr/local/bin/agy";
-  return "/usr/local/bin/agy";
-}
-
 function hasSystemdUnit() {
-  return fs.existsSync(SYSTEMD_UNIT_PATH);
+  return os.platform() === "linux" && !isTermux() && fs.existsSync(SYSTEMD_UNIT_PATH);
 }
 
 function canUseSystemctl() {
@@ -148,18 +213,129 @@ function ensureBinSymlink() {
   try {
     fs.chmodSync(src, 0o755);
   } catch {}
-  if (process.getuid && process.getuid() === 0) {
+  const binDir = preferredBinDir();
+  const linkPath = path.join(binDir, "agy-router");
+  try {
+    fs.accessSync(binDir, fs.constants.W_OK);
     try {
-      fs.symlinkSync(src, BIN_LINK_PATH);
-    } catch (e) {
-      if (e?.code === "EEXIST") {
-        try {
-          fs.unlinkSync(BIN_LINK_PATH);
-          fs.symlinkSync(src, BIN_LINK_PATH);
-        } catch {}
-      }
-    }
+      if (fs.lstatSync(linkPath)) fs.unlinkSync(linkPath);
+    } catch {}
+    fs.symlinkSync(src, linkPath);
+    return linkPath;
+  } catch {
+    return null;
   }
+}
+
+function loadAccounts() {
+  try {
+    if (!fs.existsSync(ACCOUNTS_PATH)) return [];
+    const parsed = JSON.parse(fs.readFileSync(ACCOUNTS_PATH, "utf8"));
+    return Array.isArray(parsed?.accounts) ? parsed.accounts : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveAccounts(list) {
+  fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(ACCOUNTS_PATH, JSON.stringify({ accounts: list }, null, 2) + "\n", {
+    mode: 0o600,
+  });
+  try {
+    fs.chmodSync(ACCOUNTS_PATH, 0o600);
+  } catch {}
+}
+
+function detectAgyWebVaults() {
+  const candidates = [
+    path.join(os.homedir(), "agy-web", "data", "agy_vault.json"),
+    "/opt/agy-web/data/agy_vault.json",
+    path.resolve(ROOT_DIR, "..", "agy-web", "data", "agy_vault.json"),
+  ];
+  const seen = new Set();
+  const found = [];
+  for (const c of candidates) {
+    const abs = path.resolve(c);
+    if (seen.has(abs)) continue;
+    seen.add(abs);
+    if (fs.existsSync(abs)) found.push(abs);
+  }
+  return found;
+}
+
+function importFromVault(vaultPath) {
+  if (!vaultPath || !fs.existsSync(vaultPath)) {
+    throw new Error(`File vault tidak ditemukan: ${vaultPath}`);
+  }
+  const vault = JSON.parse(fs.readFileSync(vaultPath, "utf8"));
+  const vaultAccounts = Array.isArray(vault?.accounts) ? vault.accounts : [];
+  if (vaultAccounts.length === 0) {
+    return { added: [], skipped: [], total: 0 };
+  }
+
+  fs.mkdirSync(PROFILES_DIR, { recursive: true, mode: 0o700 });
+  const existing = loadAccounts();
+  const existingKeys = new Set(
+    existing.map((a) => String(a.label || "").trim().toLowerCase()).filter(Boolean),
+  );
+
+  const added = [];
+  const skipped = [];
+  for (const a of vaultAccounts) {
+    const email = String(a?.email || "").trim();
+    const tokenJson = a?.tokenJson;
+    if (!email || !tokenJson) {
+      skipped.push(email || "(tanpa email)");
+      continue;
+    }
+    const label = email.split("@")[0].trim() || email;
+    if (existingKeys.has(label.toLowerCase()) || existingKeys.has(email.toLowerCase())) {
+      skipped.push(email);
+      continue;
+    }
+    const id = `acc-${crypto.randomBytes(4).toString("hex")}`;
+    const profileDir = path.join(PROFILES_DIR, id);
+    const tokPath = path.join(profileDir, TOKEN_REL_PATH);
+    fs.mkdirSync(path.dirname(tokPath), { recursive: true, mode: 0o700 });
+    try {
+      fs.chmodSync(profileDir, 0o700);
+      fs.chmodSync(path.join(profileDir, ".gemini"), 0o700);
+      fs.chmodSync(path.dirname(tokPath), 0o700);
+    } catch {}
+    const tokText = typeof tokenJson === "string" ? tokenJson : JSON.stringify(tokenJson);
+    fs.writeFileSync(tokPath, tokText, { mode: 0o600 });
+    try {
+      fs.chmodSync(tokPath, 0o600);
+    } catch {}
+
+    const rec = {
+      id,
+      label,
+      isDefault: false,
+      isolated: true,
+      homeDir: profileDir,
+      profileDir,
+      enabled: false,
+      priority: 50,
+      weight: 10,
+      createdAt: new Date().toISOString(),
+      lastUsedAt: null,
+      totalRequests: 0,
+      lastError: "",
+    };
+    if (a.tier) {
+      rec.tier = a.tier;
+      rec.tierSource = "agy-web";
+    }
+    existing.push(rec);
+    existingKeys.add(label.toLowerCase());
+    existingKeys.add(email.toLowerCase());
+    added.push({ id, label, email, tier: a.tier || "" });
+  }
+
+  if (added.length > 0) saveAccounts(existing);
+  return { added, skipped, total: vaultAccounts.length };
 }
 
 function buildSystemdUnit(cfg) {
@@ -197,15 +373,22 @@ WantedBy=multi-user.target
 async function fetchHealth(host, port) {
   const probeHost = host === "0.0.0.0" || host === "::" ? "127.0.0.1" : host;
   const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), 3000);
+  const t = setTimeout(() => ctrl.abort(), 2500);
   try {
     const res = await fetch(`http://${probeHost}:${port}/health`, { signal: ctrl.signal });
     const text = await res.text();
     let json = null;
-    try { json = JSON.parse(text); } catch {}
+    try {
+      json = JSON.parse(text);
+    } catch {}
     return { ok: res.ok, status: res.status, url: `http://${probeHost}:${port}/health`, json };
   } catch (e) {
-    return { ok: false, status: 0, url: `http://${probeHost}:${port}/health`, error: e?.message || "offline" };
+    return {
+      ok: false,
+      status: 0,
+      url: `http://${probeHost}:${port}/health`,
+      error: e?.message || "offline",
+    };
   } finally {
     clearTimeout(t);
   }
@@ -254,7 +437,9 @@ function cmdStop() {
   }
   try {
     process.kill(pid, "SIGTERM");
-    try { fs.unlinkSync(PID_PATH); } catch {}
+    try {
+      fs.unlinkSync(PID_PATH);
+    } catch {}
     ok(`agy-router (PID ${pid}) dihentikan.`);
   } catch (e) {
     fail(`Gagal menghentikan PID ${pid}: ${e.message}`);
@@ -278,19 +463,66 @@ async function cmdStatus() {
   const sysd = isSystemdActive();
   const pid = readPid();
   const health = await fetchHealth(cfg.host, cfg.port);
+  const accounts = loadAccounts();
+  const enabledCount = accounts.filter((a) => a.enabled).length;
 
-  console.log(`\n${C.bold}AGY Router Status${C.reset}`);
-  console.log(`  Service   : ${sysd ? `${C.green}active (systemd)${C.reset}` : pid ? `${C.green}running (PID ${pid})${C.reset}` : `${C.red}stopped${C.reset}`}`);
+  banner("AGY Router Status", `${platformLabel()} · Node ${process.version}`);
+  console.log(`  Service   : ${sysd ? `${C.green}● active (systemd)${C.reset}` : pid ? `${C.green}● running (PID ${pid})${C.reset}` : `${C.red}○ stopped${C.reset}`}`);
   console.log(`  Listen    : http://${cfg.host}:${cfg.port}`);
   console.log(`  Public URL: ${cfg.publicUrl || `${C.dim}(belum diatur)${C.reset}`}`);
   console.log(`  Health    : ${health.ok ? `${C.green}HTTP ${health.status} OK${C.reset}` : `${C.red}offline (${health.error || health.status})${C.reset}`}`);
+  console.log(`  Akun      : ${C.cyan}${accounts.length} total${C.reset} (${enabledCount} aktif)`);
   console.log(`  Admin Key : ${cfg.adminKey ? `${C.green}${maskSecret(cfg.adminKey)}${C.reset}` : `${C.yellow}(kosong — pakai data/.admin-token jika ada)${C.reset}`}`);
   console.log(`  agy CLI   : ${fs.existsSync(cfg.agyBin) ? `${C.green}${cfg.agyBin}${C.reset}` : `${C.red}tidak ditemukan (${cfg.agyBin})${C.reset}`}`);
   console.log(`  Config    : ${ENV_PATH}`);
   if (fs.existsSync(LOCAL_TOKEN_PATH)) {
-    console.log(`  ${C.yellow}Catatan${C.reset}   : Ada file lama ${LOCAL_TOKEN_PATH}. Jalankan 'agy-router key reset' jika ingin menyamakan.`);
+    console.log(`  ${C.yellow}Catatan${C.reset}   : Ada file lama .admin-token. Jalankan ${C.cyan}agy-router key reset${C.reset} untuk menyamakan.`);
   }
-  console.log(`\n  Lihat Admin Key penuh: ${C.cyan}agy-router key${C.reset}\n`);
+  console.log(`\n  Lihat Admin Key penuh: ${C.cyan}agy-router key${C.reset}`);
+  console.log(`  Daftar akun          : ${C.cyan}agy-router accounts${C.reset}\n`);
+}
+
+function cmdAccounts() {
+  const accounts = loadAccounts();
+  banner("Daftar Akun AGY Router", `${accounts.length} akun terdaftar`);
+  if (accounts.length === 0) {
+    console.log(`\n  ${C.dim}Belum ada akun. Import dari AGY Web dengan:${C.reset}`);
+    console.log(`    ${C.cyan}agy-router import${C.reset}\n`);
+    return;
+  }
+  console.log("");
+  for (const a of accounts) {
+    const status = a.enabled ? `${C.green}AKTIF${C.reset}` : `${C.dim}nonaktif${C.reset}`;
+    const tier = a.tier ? ` ${C.magenta}[${a.tier}]${C.reset}` : "";
+    const reqs = Number(a.totalRequests || 0);
+    const kind = a.isDefault ? `${C.dim}(system)${C.reset}` : `${C.dim}(isolated)${C.reset}`;
+    console.log(`  • ${C.bold}${a.label}${C.reset}${tier} ${kind}`);
+    console.log(`    ID: ${C.dim}${a.id}${C.reset}  |  Status: ${status}  |  Req: ${reqs}`);
+  }
+  console.log(`\n  Import akun dari AGY Web: ${C.cyan}agy-router import${C.reset}\n`);
+}
+
+function cmdImport(args) {
+  const customPath = args[0] ? path.resolve(args[0]) : "";
+  const vaults = customPath ? [customPath] : detectAgyWebVaults();
+  if (vaults.length === 0) {
+    fail("Tidak menemukan agy_vault.json. Kirim path manual: agy-router import <path/ke/agy_vault.json>");
+  }
+  const target = vaults[0];
+  info(`Membaca vault dari ${target}...`);
+  const res = importFromVault(target);
+  if (res.added.length > 0) {
+    ok(`${res.added.length} akun baru berhasil di-import (chmod 0600):`);
+    for (const a of res.added) {
+      console.log(`  ${C.green}+${C.reset} ${a.label} (${a.email})${a.tier ? ` [${a.tier}]` : ""} → ${C.dim}${a.id}${C.reset}`);
+    }
+  } else {
+    info("Tidak ada akun baru untuk di-import.");
+  }
+  if (res.skipped.length > 0) {
+    console.log(`  ${C.dim}Dilewati (sudah ada/kosong): ${res.skipped.length}${C.reset}`);
+  }
+  console.log(`\n  Catatan: akun baru disimpan ${C.dim}nonaktif${C.reset} agar tidak bentrok dengan mode single-active. Aktifkan lewat Web UI.\n`);
 }
 
 function cmdKey(args) {
@@ -301,7 +533,7 @@ function cmdKey(args) {
     if (cfg.adminKey) {
       console.log(`\n${C.bold}AGY Router Admin Key${C.reset} (sumber: ${ENV_PATH}):`);
       console.log(`  ${C.green}${cfg.adminKey}${C.reset}\n`);
-      console.log(`Pakai di web UI login atau header: ${C.dim}x-admin-key: ${cfg.adminKey}${C.reset}\n`);
+      console.log(`Header API: ${C.dim}x-admin-key: ${cfg.adminKey}${C.reset}\n`);
     } else if (fs.existsSync(LOCAL_TOKEN_PATH)) {
       const tok = fs.readFileSync(LOCAL_TOKEN_PATH, "utf8").trim();
       console.log(`\n${C.bold}Admin Token Lokal${C.reset} (sumber: ${LOCAL_TOKEN_PATH}):`);
@@ -364,11 +596,12 @@ function cmdLogs(args) {
 
 function cmdEnv() {
   const cfg = effectiveConfig();
-  console.log(`\n${C.bold}AGY Router Environment${C.reset}`);
-  console.log(`  ROOT_DIR              : ${ROOT_DIR}`);
+  banner("AGY Router Environment", ROOT_DIR);
+  console.log(`  Platform              : ${platformLabel()}`);
+  console.log(`  CLI Symlink           : ${path.join(preferredBinDir(), "agy-router")}`);
   console.log(`  ENV_PATH              : ${ENV_PATH} (${fs.existsSync(ENV_PATH) ? "ada" : "tidak ada"})`);
   console.log(`  DATA_DIR              : ${DATA_DIR}`);
-  console.log(`  SYSTEMD_UNIT          : ${SYSTEMD_UNIT_PATH} (${hasSystemdUnit() ? "terpasang" : "belum"})`);
+  console.log(`  SYSTEMD_UNIT          : ${SYSTEMD_UNIT_PATH} (${hasSystemdUnit() ? "terpasang" : "tidak"})`);
   console.log(`  AGY_ROUTER_HOST       : ${cfg.host}`);
   console.log(`  AGY_ROUTER_PORT       : ${cfg.port}`);
   console.log(`  AGY_ROUTER_PUBLIC_URL : ${cfg.publicUrl || "(kosong)"}`);
@@ -409,80 +642,197 @@ async function cmdTunnel(args) {
   }
 }
 
-async function cmdSetup() {
-  ensureBinSymlink();
-  const cfg = effectiveConfig();
-  const rl = readline.createInterface({ input, output });
-  try {
-    console.log(`\n${C.bold}${C.cyan}=== Setup Interaktif AGY Router ===${C.reset}\n`);
-    const host = (await rl.question(`Host listen [${cfg.host}]: `)).trim() || cfg.host;
-    const portRaw = (await rl.question(`Port [${cfg.port}]: `)).trim();
-    const port = portRaw ? Number.parseInt(portRaw, 10) : cfg.port;
-    if (!Number.isFinite(port) || port < 1 || port > 65535) fail("Port tidak valid (1-65535).");
+async function askYesNo(rl, prompt, defaultYes = true) {
+  const hint = defaultYes ? "[Y/n]" : "[y/N]";
+  const ans = (await rl.question(`${prompt} ${C.dim}${hint}${C.reset}: `)).trim().toLowerCase();
+  if (!ans) return defaultYes;
+  return ans === "y" || ans === "ya" || ans === "yes";
+}
 
-    const hasKey = Boolean(cfg.adminKey);
-    const keyPrompt = hasKey
-      ? `Admin Key [Enter = pertahankan, 'new' = acak baru, atau ketik kustom]: `
-      : `Admin Key [Enter = acak baru otomatis, atau ketik kustom min 8 kar]: `;
-    const keyAns = (await rl.question(keyPrompt)).trim();
-    let adminKey = cfg.adminKey;
-    if (!keyAns) {
-      if (!adminKey) adminKey = generateAdminKey();
-    } else if (keyAns.toLowerCase() === "new" || keyAns.toLowerCase() === "reset") {
-      adminKey = generateAdminKey();
-    } else if (keyAns.length < 8) {
-      fail("Admin Key kustom minimal 8 karakter.");
-    } else {
-      adminKey = keyAns;
+async function cmdSetup(existingRl = null) {
+  const linked = ensureBinSymlink();
+  const cfg = effectiveConfig();
+  const accounts = loadAccounts();
+  const vaults = detectAgyWebVaults();
+  const rl = existingRl || readline.createInterface({ input, output });
+
+  try {
+    banner("Setup Interaktif AGY Router", `${platformLabel()} · Node ${process.version}`);
+    console.log(`  ${C.dim}Binary agy${C.reset} : ${fs.existsSync(cfg.agyBin) ? `${C.green}✓ ${cfg.agyBin}${C.reset}` : `${C.yellow}! tidak ditemukan (${cfg.agyBin})${C.reset}`}`);
+    console.log(`  ${C.dim}Akun aktif${C.reset} : ${accounts.length} terdaftar`);
+    if (linked) console.log(`  ${C.dim}CLI path${C.reset}   : ${C.green}${linked}${C.reset}`);
+
+    console.log(`\n${C.bold}1) Jaringan${C.reset}`);
+    const host = (await rl.question(`   Host listen ${C.dim}[${cfg.host}]${C.reset}: `)).trim() || cfg.host;
+
+    let port = cfg.port;
+    while (true) {
+      const portRaw = (await rl.question(`   Port ${C.dim}[${cfg.port}]${C.reset}: `)).trim();
+      if (!portRaw) break;
+      const parsed = Number.parseInt(portRaw, 10);
+      if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 65535) {
+        port = parsed;
+        break;
+      }
+      warn("   Port tidak valid. Masukkan angka 1–65535.");
     }
 
-    const pubPrompt = cfg.publicUrl
-      ? `Public URL opsional [${cfg.publicUrl}]: `
-      : `Public URL opsional (mis. https://router.domain.com, Enter = kosong): `;
-    const pubAns = (await rl.question(pubPrompt)).trim();
+    console.log(`\n${C.bold}2) Keamanan (Admin Key)${C.reset}`);
+    let adminKey = cfg.adminKey;
+    if (adminKey) {
+      console.log(`   Saat ini: ${C.green}${maskSecret(adminKey)}${C.reset}`);
+      console.log(`   ${C.cyan}[1]${C.reset} Pertahankan key saat ini (default)`);
+      console.log(`   ${C.cyan}[2]${C.reset} Buat key acak baru (48 kar)`);
+      console.log(`   ${C.cyan}[3]${C.reset} Ketik key kustom (min 8 kar)`);
+      const choice = (await rl.question(`   Pilih ${C.dim}[1]${C.reset}: `)).trim() || "1";
+      if (choice === "2") {
+        adminKey = generateAdminKey();
+      } else if (choice === "3") {
+        while (true) {
+          const custom = (await rl.question("   Masukkan Admin Key kustom: ")).trim();
+          if (custom.length >= 8) {
+            adminKey = custom;
+            break;
+          }
+          warn("   Admin Key minimal 8 karakter.");
+        }
+      }
+    } else {
+      console.log(`   ${C.cyan}[1]${C.reset} Buat key acak otomatis (default)`);
+      console.log(`   ${C.cyan}[2]${C.reset} Ketik key kustom (min 8 kar)`);
+      const choice = (await rl.question(`   Pilih ${C.dim}[1]${C.reset}: `)).trim() || "1";
+      if (choice === "2") {
+        while (true) {
+          const custom = (await rl.question("   Masukkan Admin Key kustom: ")).trim();
+          if (custom.length >= 8) {
+            adminKey = custom;
+            break;
+          }
+          warn("   Admin Key minimal 8 karakter.");
+        }
+      } else {
+        adminKey = generateAdminKey();
+      }
+    }
+
+    console.log(`\n${C.bold}3) Akses Publik & Binary${C.reset}`);
+    const pubAns = (await rl.question(`   Public URL opsional ${C.dim}[${cfg.publicUrl || "kosong"}]${C.reset}: `)).trim();
     const publicUrl = pubAns || cfg.publicUrl;
+    const agyBin = (await rl.question(`   Path binary agy ${C.dim}[${cfg.agyBin}]${C.reset}: `)).trim() || cfg.agyBin;
 
-    const agyBin = (await rl.question(`Path binary agy [${cfg.agyBin}]: `)).trim() || cfg.agyBin;
-
-    const nextMap = {
+    writeEnvMap({
       ...cfg.envMap,
       AGY_ROUTER_ADMIN_KEY: adminKey,
       AGY_ROUTER_HOST: host,
       AGY_ROUTER_PORT: String(port),
       AGY_ROUTER_PUBLIC_URL: publicUrl,
       AGY_BIN: agyBin,
-    };
-    writeEnvMap(nextMap);
+    });
     removeStaleLocalToken();
     ok(`Konfigurasi tersimpan di ${ENV_PATH} (chmod 0600).`);
 
+    if (vaults.length > 0) {
+      console.log(`\n${C.bold}4) Import Akun AGY Web${C.reset}`);
+      console.log(`   Ditemukan vault: ${C.cyan}${vaults[0]}${C.reset}`);
+      if (await askYesNo(rl, "   Import akun baru dari AGY Web sekarang?", true)) {
+        const res = importFromVault(vaults[0]);
+        if (res.added.length > 0) ok(`${res.added.length} akun baru ditambahkan.`);
+        else info(`Semua akun sudah ada (${res.skipped.length} dilewati).`);
+      }
+    }
+
+    console.log(`\n${C.bold}5) Jalankan Service${C.reset}`);
     const isRoot = process.getuid ? process.getuid() === 0 : false;
-    const hasSysctl = spawnSync("which", ["systemctl"], { encoding: "utf8" }).status === 0;
+    const hasSysctl = !isTermux() && spawnSync("which", ["systemctl"], { encoding: "utf8" }).status === 0;
     if (isRoot && hasSysctl) {
-      const installSvc = (await rl.question("Pasang/perbarui & jalankan service systemd sekarang? [Y/n]: ")).trim().toLowerCase();
-      if (installSvc === "" || installSvc === "y" || installSvc === "ya") {
+      if (await askYesNo(rl, "   Pasang/perbarui & jalankan service systemd sekarang?", true)) {
         fs.writeFileSync(SYSTEMD_UNIT_PATH, buildSystemdUnit({ host, port, agyBin }));
         runCmd("systemctl", ["daemon-reload"]);
         runCmd("systemctl", ["enable", "--now", SERVICE_NAME]);
         runCmd("systemctl", ["restart", SERVICE_NAME]);
         ok(`${SERVICE_NAME} aktif & otomatis jalan saat boot.`);
       }
-    } else {
-      const startNow = (await rl.question("Jalankan AGY Router di background sekarang? [Y/n]: ")).trim().toLowerCase();
-      if (startNow === "" || startNow === "y" || startNow === "ya") {
-        cmdRestart();
-      }
+    } else if (await askYesNo(rl, "   Jalankan / restart AGY Router di background sekarang?", true)) {
+      cmdRestart();
     }
 
-    console.log(`\n${C.bold}${C.green}=== Setup Selesai ===${C.reset}`);
-    console.log(`  Lokal     : http://${host}:${port}`);
-    if (publicUrl) console.log(`  Publik    : ${publicUrl}`);
-    console.log(`  Admin Key : ${C.bold}${adminKey}${C.reset}`);
-    console.log(`\nPerintah berguna:`);
-    console.log(`  ${C.cyan}agy-router status${C.reset}   Cek status & health`);
-    console.log(`  ${C.cyan}agy-router key${C.reset}      Lihat Admin Key kapan saja`);
-    console.log(`  ${C.cyan}agy-router logs -f${C.reset}  Lihat log real-time`);
-    console.log(`  ${C.cyan}agy-router restart${C.reset}  Restart service\n`);
+    banner("Setup Selesai", `http://${host}:${port}`);
+    console.log(`  Lokal     : ${C.cyan}http://${host}:${port}${C.reset}`);
+    if (publicUrl) console.log(`  Publik    : ${C.cyan}${publicUrl}${C.reset}`);
+    console.log(`  Admin Key : ${C.bold}${C.green}${adminKey}${C.reset}`);
+    console.log(`\n  Perintah cepat:`);
+    console.log(`    ${C.cyan}agy-router${C.reset}           Buka menu interaktif`);
+    console.log(`    ${C.cyan}agy-router status${C.reset}    Cek status, health & jumlah akun`);
+    console.log(`    ${C.cyan}agy-router accounts${C.reset}  Lihat daftar akun`);
+    console.log(`    ${C.cyan}agy-router key${C.reset}       Lihat Admin Key kapan saja`);
+    console.log(`    ${C.cyan}agy-router logs -f${C.reset}   Pantau log real-time\n`);
+  } finally {
+    if (!existingRl) rl.close();
+  }
+}
+
+async function cmdMenu() {
+  if (!isTTY) {
+    cmdHelp();
+    return;
+  }
+  const rl = readline.createInterface({ input, output });
+  try {
+    while (true) {
+      const cfg = effectiveConfig();
+      const sysd = isSystemdActive();
+      const pid = readPid();
+      const running = sysd || Boolean(pid);
+      const accounts = loadAccounts();
+      const stateTag = running ? `${C.green}● RUNNING${C.reset}` : `${C.red}○ STOPPED${C.reset}`;
+
+      banner("AGY Router", `${platformLabel()} · :${cfg.port} · ${accounts.length} akun`);
+      console.log(`  Status: ${stateTag}  ${C.dim}(http://${cfg.host}:${cfg.port})${C.reset}\n`);
+      console.log(`  ${C.cyan}[1]${C.reset} Setup Wizard interaktif (.env, key, import)`);
+      console.log(`  ${C.cyan}[2]${C.reset} ${running ? "Restart" : "Start"} service`);
+      console.log(`  ${C.cyan}[3]${C.reset} Stop service`);
+      console.log(`  ${C.cyan}[4]${C.reset} Cek Status & Health`);
+      console.log(`  ${C.cyan}[5]${C.reset} Lihat / Reset Admin Key`);
+      console.log(`  ${C.cyan}[6]${C.reset} Daftar Akun / Import dari AGY Web`);
+      console.log(`  ${C.cyan}[7]${C.reset} Cloudflare Quick Tunnel (status/start/stop)`);
+      console.log(`  ${C.cyan}[8]${C.reset} Lihat Log (40 baris terakhir)`);
+      console.log(`  ${C.cyan}[9]${C.reset} Update dari GitHub`);
+      console.log(`  ${C.cyan}[0]${C.reset} Keluar\n`);
+
+      const pick = (await rl.question(`Pilih menu ${C.dim}[0-9]${C.reset}: `)).trim();
+      if (pick === "0" || pick.toLowerCase() === "q" || pick.toLowerCase() === "exit") {
+        console.log("");
+        break;
+      }
+      if (pick === "1") await cmdSetup(rl);
+      else if (pick === "2") (running ? cmdRestart() : cmdStart());
+      else if (pick === "3") cmdStop();
+      else if (pick === "4") await cmdStatus();
+      else if (pick === "5") {
+        const sub = (await rl.question(`  [s] Lihat key penuh / [r] Reset acak baru ${C.dim}[s]${C.reset}: `)).trim().toLowerCase();
+        cmdKey([sub === "r" ? "reset" : "show"]);
+      } else if (pick === "6") {
+        cmdAccounts();
+        const vaults = detectAgyWebVaults();
+        if (vaults.length > 0 && (await askYesNo(rl, "  Import akun baru dari AGY Web sekarang?", false))) {
+          cmdImport([vaults[0]]);
+        }
+      } else if (pick === "7") {
+        const sub = (await rl.question(`  Tunnel: [s] status / [1] start / [0] stop ${C.dim}[s]${C.reset}: `)).trim().toLowerCase();
+        const action = sub === "1" || sub === "start" ? "start" : sub === "0" || sub === "stop" ? "stop" : "status";
+        try {
+          await cmdTunnel([action]);
+        } catch {}
+      } else if (pick === "8") {
+        cmdLogs(["-n", "40"]);
+      } else if (pick === "9") {
+        cmdUpdate();
+      } else {
+        warn("Pilihan tidak valid.");
+      }
+
+      await rl.question(`${C.dim}Tekan Enter untuk kembali ke menu...${C.reset}`);
+    }
   } finally {
     rl.close();
   }
@@ -502,26 +852,29 @@ function cmdHelp() {
 ${C.bold}AGY Router CLI${C.reset}
 
 Penggunaan:
-  ${C.cyan}agy-router setup${C.reset}                 Wizard setup interaktif (.env, admin key, systemd)
-  ${C.cyan}agy-router start${C.reset}                 Jalankan service
-  ${C.cyan}agy-router stop${C.reset}                  Hentikan service
-  ${C.cyan}agy-router restart${C.reset}               Restart service
-  ${C.cyan}agy-router status${C.reset}                Status service, port, health & admin key
-  ${C.cyan}agy-router key${C.reset}                   Tampilkan Admin Key aktif
-  ${C.cyan}agy-router key reset${C.reset}             Buat Admin Key acak baru & restart otomatis
-  ${C.cyan}agy-router key set <key>${C.reset}         Atur Admin Key kustom & restart otomatis
-  ${C.cyan}agy-router logs [-f] [-n 100]${C.reset}    Lihat log service
+  ${C.cyan}agy-router${C.reset}                             Menu interaktif (saat di terminal)
+  ${C.cyan}agy-router setup${C.reset}                       Wizard setup interaktif (.env, key, import)
+  ${C.cyan}agy-router start | stop | restart${C.reset}      Kontrol service
+  ${C.cyan}agy-router status${C.reset}                      Status service, port, health & akun
+  ${C.cyan}agy-router accounts${C.reset}                    Daftar akun terdaftar
+  ${C.cyan}agy-router import [vault.json]${C.reset}         Import akun dari AGY Web (auto-detek)
+  ${C.cyan}agy-router key [show|reset|set <key>]${C.reset}  Kelola Admin Key
+  ${C.cyan}agy-router logs [-f] [-n 100]${C.reset}          Lihat log service
   ${C.cyan}agy-router tunnel [status|start|stop]${C.reset}  Kontrol Cloudflare Quick Tunnel
-  ${C.cyan}agy-router env${C.reset}                   Lihat lokasi file & konfigurasi aktif
-  ${C.cyan}agy-router update${C.reset}                Pull update terbaru & restart
-  ${C.cyan}agy-router help${C.reset}                  Tampilkan bantuan ini
+  ${C.cyan}agy-router env${C.reset}                         Lihat lokasi file & konfigurasi aktif
+  ${C.cyan}agy-router update${C.reset}                      Pull update terbaru & restart
+  ${C.cyan}agy-router help${C.reset}                        Tampilkan bantuan ini
 `);
 }
 
 async function main() {
-  const [, , rawCmd = "help", ...rest] = process.argv;
+  const [, , rawCmd = "", ...rest] = process.argv;
   const cmd = rawCmd.toLowerCase();
   switch (cmd) {
+    case "":
+    case "menu":
+      await cmdMenu();
+      break;
     case "setup":
     case "init":
       await cmdSetup();
@@ -539,6 +892,14 @@ async function main() {
     case "status":
     case "health":
       await cmdStatus();
+      break;
+    case "accounts":
+    case "account":
+    case "list":
+      cmdAccounts();
+      break;
+    case "import":
+      cmdImport(rest);
       break;
     case "key":
     case "admin-key":

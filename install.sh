@@ -37,7 +37,10 @@ fi
 cd "$INSTALL_DIR"
 chmod +x "$INSTALL_DIR/install.sh" "$INSTALL_DIR/bin/agy-router.js" 2>/dev/null || true
 
-if [ -w /usr/local/bin ]; then
+if [ -n "${PREFIX:-}" ] && [ -d "$PREFIX/bin" ] && [ -w "$PREFIX/bin" ]; then
+  ln -sf "$INSTALL_DIR/bin/agy-router.js" "$PREFIX/bin/agy-router"
+  log "CLI 'agy-router' terpasang di $PREFIX/bin/agy-router."
+elif [ -w /usr/local/bin ]; then
   ln -sf "$INSTALL_DIR/bin/agy-router.js" /usr/local/bin/agy-router
   log "CLI 'agy-router' terpasang di /usr/local/bin/agy-router."
 elif command -v sudo >/dev/null 2>&1; then
