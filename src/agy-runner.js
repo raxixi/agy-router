@@ -111,9 +111,22 @@ export function buildEffectiveDenyTools(env = process.env) {
 }
 
 export function buildDenyToolsSettingsJson(env = process.env) {
+  const deny = buildEffectiveDenyTools(env);
+  const allow = ["read_file", "read_file(*)", "view_file", "view_file(*)", "search_web", "search_web(*)"];
+  const allowImageGen = ["1", "true", "yes"].includes(String(env.AGY_ROUTER_ALLOW_IMAGE_GEN || "").trim().toLowerCase());
+  const allowSubagents = ["1", "true", "yes"].includes(String(env.AGY_ROUTER_ALLOW_SUBAGENTS || "").trim().toLowerCase());
+  const allowHostTools = ["1", "true", "yes"].includes(String(env.AGY_ROUTER_ALLOW_HOST_TOOLS || "").trim().toLowerCase());
+  if (allowImageGen) allow.push("generate_image", "generate_image(*)");
+  if (allowSubagents) allow.push("invoke_subagent", "invoke_subagent(*)", "manage_subagents", "manage_subagents(*)", "send_message", "send_message(*)");
+  if (allowHostTools) {
+    for (const name of ["run_command", "command", "command_status", "send_command_input", "edit_file", "replace_file_content", "multi_replace_file_content", "sed_file", "write_file", "write_to_file"]) {
+      allow.push(name, `${name}(*)`);
+    }
+  }
   return JSON.stringify({
     permissions: {
-      deny: buildEffectiveDenyTools(env),
+      allow,
+      deny,
     },
   });
 }
@@ -662,7 +675,13 @@ export function runAgyPrint({
     args.push("--output-format", "stream-json");
     args.push("--model", safeModel);
     if (safeEffort) args.push("--effort", safeEffort);
-    if (denyTools) args.push("--settings", buildDenyToolsSettingsJson(process.env));
+    const uploadDir = path.join(os.tmpdir(), "agy-router-uploads");
+    try { fs.mkdirSync(uploadDir, { recursive: true }); } catch {}
+    args.push("--add-dir", uploadDir);
+    if (denyTools) {
+      args.push("--settings", buildDenyToolsSettingsJson(process.env));
+      args.push("--dangerously-skip-permissions");
+    }
     if (timeoutMs > 0) {
       const sec = Math.max(5, Math.ceil(timeoutMs / 1000));
       args.push("--print-timeout", `${sec}s`);
