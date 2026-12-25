@@ -2,7 +2,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import {
@@ -1164,9 +1164,26 @@ export function createRouterServer(customConfig = null, customDeps = null) {
           if (result.updated) {
             setTimeout(() => {
               try { quickTunnel.stop(); } catch {}
-              // Exit non-zero (EX_TEMPFAIL) so systemd Restart=on-failure auto-restarts the service.
-              process.exit(75);
-            }, 600);
+              if (process.env.INVOCATION_ID) {
+                // Under systemd (Restart=on-failure), exit non-zero so systemd restarts cleanly.
+                process.exit(75);
+              }
+              try {
+                server.close(() => {
+                  const child = spawn(process.execPath, [path.join(PROJECT_ROOT, "src", "server.js")], {
+                    cwd: PROJECT_ROOT,
+                    detached: true,
+                    stdio: "ignore",
+                    env: { ...process.env },
+                  });
+                  child.unref();
+                  process.exit(0);
+                });
+                setTimeout(() => process.exit(75), 1500).unref();
+              } catch {
+                process.exit(75);
+              }
+            }, 400);
           }
           return;
         }

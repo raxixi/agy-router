@@ -1846,8 +1846,25 @@ async function checkRouterUpdate() {
       if (sbBtn) sbBtn.textContent = `Update (${res.behind})`;
       return;
     }
-    toast(`Update berhasil (${apply.currentCommit || ""}). Merestart server...`, "ok");
-    setTimeout(() => window.location.reload(), 2500);
+    toast(`Update berhasil (${apply.currentCommit || ""}). Menunggu server aktif kembali...`, "ok");
+    if (sbBtn) sbBtn.textContent = "Restarting...";
+    const deadline = Date.now() + 25000;
+    const waitAlive = async () => {
+      await new Promise((r) => setTimeout(r, 1200));
+      while (Date.now() < deadline) {
+        try {
+          const h = await fetch("/health", { cache: "no-store" });
+          if (h.ok) {
+            window.location.reload();
+            return;
+          }
+        } catch {}
+        await new Promise((r) => setTimeout(r, 800));
+      }
+      if (sbBtn) sbBtn.textContent = "Muat Ulang";
+      toast("Update selesai. Tekan refresh jika halaman belum termuat.", "warn");
+    };
+    waitAlive();
   } catch (err) {
     toast(err?.message || "Gagal mengecek update.", "err");
     if (sbBtn) sbBtn.textContent = "Cek Update";
