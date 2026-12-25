@@ -19,7 +19,26 @@ Script otomatis meng-clone repo, membuat `.env` dengan `AGY_ROUTER_ADMIN_KEY` ac
 
 *(Manual: `git clone https://github.com/raxixi/agy-router.git && cd agy-router && cp .env.example .env`)*
 
-### 2. Konfigurasi `.env`
+### 2. Setup & Kontrol Cepat via CLI (`agy-router`)
+Setelah `install.sh`, perintah **`agy-router`** langsung tersedia global di terminal:
+
+```bash
+agy-router setup          # Wizard interaktif (.env, Admin Key, systemd)
+agy-router start          # Jalankan service
+agy-router stop           # Hentikan service
+agy-router restart        # Restart service
+agy-router status         # Cek status, port, health & admin key
+agy-router key            # Tampilkan Admin Key aktif
+agy-router key reset      # Buat Admin Key acak baru & restart otomatis
+agy-router key set <key>  # Set Admin Key kustom (min 8 kar) & restart
+agy-router logs -f        # Pantau log real-time
+agy-router tunnel start   # Nyalakan Cloudflare Quick Tunnel
+agy-router update         # Pull update terbaru & restart
+```
+
+> **Catatan Admin Key:** `src/config.js` sekarang otomatis memuat `.env`, sehingga baik `npm start`, `agy-router start`, maupun `systemd` selalu memakai `AGY_ROUTER_ADMIN_KEY` yang sama.
+
+### 3. Manual `.env` (Opsional)
 ```bash
 cp .env.example .env
 nano .env
@@ -29,22 +48,6 @@ Yang wajib diisi cukup satu:
 AGY_ROUTER_ADMIN_KEY=password-acak-panjang-anda
 ```
 *(Opsional: `AGY_ROUTER_PORT=8094`, `AGY_ROUTER_HOST=127.0.0.1`, `AGY_ROUTER_PUBLIC_URL=https://router.domain.com`.)*
-
-### 3. Jalankan Server
-- **Coba cepat:**
-  ```bash
-  npm start
-  ```
-- **Jalan terus 24/7 (`systemd`):**
-  ```bash
-  sudo cp agy-router.service /etc/systemd/system/
-  sudo systemctl daemon-reload
-  sudo systemctl enable --now agy-router.service
-  ```
-Cek status:
-```bash
-curl http://127.0.0.1:8094/health
-```
 
 ### 4. Login & Aktifkan Akun `agy`
 1. Buka dashboard (`http://127.0.0.1:8094` atau lewat domain/tunnel) → login memakai `AGY_ROUTER_ADMIN_KEY`.

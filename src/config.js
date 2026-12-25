@@ -1,9 +1,45 @@
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT_DIR = path.resolve(__dirname, "..");
+
+export function parseDotEnv(content) {
+  const out = {};
+  for (const rawLine of String(content || "").split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const line = trimmed.replace(/^export\s+/, "");
+    const idx = line.indexOf("=");
+    if (idx <= 0) continue;
+    const key = line.slice(0, idx).trim();
+    let val = line.slice(idx + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
+export function loadDotEnvFile(filePath = path.join(ROOT_DIR, ".env"), targetEnv = process.env) {
+  try {
+    if (!fs.existsSync(filePath)) return false;
+    const parsed = parseDotEnv(fs.readFileSync(filePath, "utf8"));
+    for (const [k, v] of Object.entries(parsed)) {
+      if (targetEnv[k] === undefined || targetEnv[k] === "") {
+        targetEnv[k] = v;
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export const VALID_STRATEGIES = new Set([
   "off",
@@ -45,6 +81,9 @@ function normalizeBaseUrl(raw) {
 }
 
 export function loadConfig(overrides = {}) {
+  if (!overrides.env) {
+    loadDotEnvFile(path.join(ROOT_DIR, ".env"), process.env);
+  }
   const env = overrides.env || process.env;
   const dataDir = path.resolve(
     overrides.dataDir || env.AGY_ROUTER_DATA_DIR || path.join(ROOT_DIR, "data"),
