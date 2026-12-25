@@ -9,14 +9,15 @@ Gateway API **OpenAI-compatible** (`/v1/chat/completions`, `/v1/models`) & **Ant
 → 5. Buat API Key → 6. (Opsional) Quick Tunnel → 7. Pasang di Client / R4xAssist
 ```
 
-### 1. Prasyarat & Install
-Pastikan di VPS/PC sudah tersedia **Node.js 18+**, **`agy` CLI** (`/usr/local/bin/agy`), dan opsional **`cloudflared`** (untuk Quick Tunnel):
+### 1. Instalasi Cepat (1 Perintah)
+Pastikan sudah ada **Node.js 20+**, **`git`**, dan **`agy` CLI** (opsional: `cloudflared` untuk Quick Tunnel):
 
 ```bash
-git clone https://github.com/raxixi/agy-router.git
-cd agy-router
+curl -fsSL https://raw.githubusercontent.com/raxixi/agy-router/main/install.sh | bash
 ```
-*(Zero external npm dependencies — langsung jalan dengan Node.js bawaan.)*
+Script otomatis meng-clone repo, membuat `.env` dengan `AGY_ROUTER_ADMIN_KEY` acak (`chmod 600`), dan mengecek versi Node.js & `agy` CLI.
+
+*(Manual: `git clone https://github.com/raxixi/agy-router.git && cd agy-router && cp .env.example .env`)*
 
 ### 2. Konfigurasi `.env`
 ```bash
