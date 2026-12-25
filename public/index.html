@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>AGY Router · Multi-Account CLI Gateway</title>
+  <meta name="theme-color" content="#ffffff" id="meta-theme-color" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2318181b'/%3E%3Cg transform='translate(6 6) scale(0.833)' fill='none' stroke='%23ffffff' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='14' width='20' height='8' rx='2'/%3E%3Cpath d='M6.01 18H6M10.01 18H10M15 10v4'/%3E%3Cpath d='M17.84 7.17a4 4 0 0 0-5.66 0'/%3E%3Cpath d='M20.66 4.34a8 8 0 0 0-11.31 0'/%3E%3C/g%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/styles.css?v=6" />
+</head>
+<body>
+  <!-- SVG Icon Sprite (Lucide-style stroke icons, 0 emoji) -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="hidden" aria-hidden="true">
+    <defs>
+      <symbol id="i-router" viewBox="0 0 24 24">
+        <rect x="2" y="14" width="20" height="8" rx="2"/>
+        <path d="M6.01 18H6"/>
+        <path d="M10.01 18H10"/>
+        <path d="M15 10v4"/>
+        <path d="M17.84 7.17a4 4 0 0 0-5.66 0"/>
+        <path d="M20.66 4.34a8 8 0 0 0-11.31 0"/>
+      </symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+        <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+        <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+        <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+      </symbol>
+      <symbol id="i-gauge" viewBox="0 0 24 24">
+        <path d="m12 14 4-4"/>
+        <path d="M3.34 19a10 10 0 1 1 17.32 0"/>
+      </symbol>
+      <symbol id="i-bar-chart" viewBox="0 0 24 24">
+        <path d="M3 3v18h18"/>
+        <path d="M7 16v-4"/>
+        <path d="M12 16V8"/>
+        <path d="M17 16v-7"/>
+      </symbol>
+      <symbol id="i-key" viewBox="0 0 24 24">
+        <circle cx="7.5" cy="15.5" r="4.5"/>
+        <path d="m10.85 12.15 9.65-9.65"/>
+        <path d="m18 5 3 3"/>
+        <path d="m15 8 2 2"/>
+      </symbol>
+      <symbol id="i-users" viewBox="0 0 24 24">
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+        <circle cx="9" cy="7" r="4"/>
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+      </symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24">
+        <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
+        <path d="M21 3v5h-5"/>
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24">
+        <rect x="9" y="9" width="13" height="13" rx="2"/>
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="M20 6 9 17l-5-5"/>
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24">
+        <path d="M12 5v14"/>
+        <path d="M5 12h14"/>
+      </symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24">
+        <path d="M3 6h18"/>
+        <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/>
+        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+      </symbol>
+      <symbol id="i-x" viewBox="0 0 24 24">
+        <path d="M18 6 6 18"/>
+        <path d="m6 6 12 12"/>
+      </symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v2"/><path d="M12 20v2"/>
+        <path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/>
+        <path d="M2 12h2"/><path d="M20 12h2"/>
+        <path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+      </symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24">
+        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+      </symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24">
+        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+        <path d="M12 9v4"/>
+        <path d="M12 17h.01"/>
+      </symbol>
+      <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10"/>
+        <path d="M12 16v-4"/>
+        <path d="M12 8h.01"/>
+      </symbol>
+      <symbol id="i-activity" viewBox="0 0 24 24">
+        <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+      </symbol>
+      <symbol id="i-zap" viewBox="0 0 24 24">
+        <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>
+      </symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10"/>
+        <path d="M12 6v6l4 2"/>
+      </symbol>
+      <symbol id="i-smartphone" viewBox="0 0 24 24">
+        <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
+        <path d="M12 18h.01"/>
+      </symbol>
+      <symbol id="i-arrow-right" viewBox="0 0 24 24">
+        <path d="M5 12h14"/>
+        <path d="m12 5 7 7-7 7"/>
+      </symbol>
+      <symbol id="i-logout" viewBox="0 0 24 24">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+        <polyline points="16 17 21 12 16 7"/>
+        <line x1="21" y1="12" x2="9" y2="12"/>
+      </symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24">
+        <path d="M12 20h9"/>
+        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+      </symbol>
+      <symbol id="i-terminal" viewBox="0 0 24 24">
+        <polyline points="4 17 10 11 4 5"/>
+        <line x1="12" y1="19" x2="20" y2="19"/>
+      </symbol>
+      <symbol id="i-play" viewBox="0 0 24 24">
+        <polygon points="6 3 20 12 6 21 6 3"/>
+      </symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24">
+        <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+        <polyline points="2 17 12 22 22 17"/>
+        <polyline points="2 12 12 17 22 12"/>
+      </symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24">
+        <rect x="3" y="11" width="18" height="11" rx="2"/>
+        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- Admin Auth Login Gate -->
+  <div id="login-screen" class="login-gate hidden" role="dialog" aria-modal="true" aria-labelledby="login-title">
+    <form id="login-form" class="login-card" autocomplete="off">
+      <div class="login-head">
+        <div class="brand-mark">
+          <svg class="ico ico-xl"><use href="#i-router"/></svg>
+        </div>
+        <div>
+          <h1 id="login-title" style="font-size:18px;font-weight:700">AGY Router</h1>
+          <p class="text-sub">Masukkan admin key.</p>
+        </div>
+      </div>
+      <div class="field">
+        <label class="field-label" for="login-key-input">Admin Key</label>
+        <input id="login-key-input" type="password" class="input mono" placeholder="Masukkan kunci admin..." required />
+      </div>
+      <p id="login-error" class="text-err hidden"></p>
+      <button type="submit" id="login-submit-btn" class="btn btn-pri" style="width:100%;padding:10px 14px">Masuk</button>
+    </form>
+  </div>
+
+  <!-- App Shell -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar" aria-label="Navigasi utama">
+      <div class="sidebar-brand">
+        <div class="brand-mark">
+          <svg class="ico ico-lg"><use href="#i-router"/></svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <span class="brand-name">AGY Router</span>
+            <span id="sb-version" class="badge badge-neutral mono" style="font-size:10px;padding:1px 6px">v1.0</span>
+          </div>
+          <div id="sb-agy-version" class="brand-sub mono">agy CLI</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section-label">Dashboard</div>
+        <button type="button" class="nav-item active" data-tab="overview">
+          <svg class="ico"><use href="#i-grid"/></svg>
+          <span>Ringkasan</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="quota">
+          <svg class="ico"><use href="#i-gauge"/></svg>
+          <span>Kuota</span>
+          <span id="nav-quota-badge" class="nav-badge mono hidden">-</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="stats">
+          <svg class="ico"><use href="#i-bar-chart"/></svg>
+          <span>Statistik</span>
+        </button>
+
+        <div class="nav-section-label" style="margin-top:8px">Gateway</div>
+        <button type="button" class="nav-item" data-tab="keys">
+          <svg class="ico"><use href="#i-key"/></svg>
+          <span>API Keys &amp; Endpoint</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="accounts">
+          <svg class="ico"><use href="#i-users"/></svg>
+          <span>Akun &amp; Routing</span>
+          <span id="nav-acct-badge" class="nav-badge mono hidden">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-mini">
+          <span id="sb-status-dot" class="status-dot"></span>
+          <span id="sb-status-text" class="truncate flex-1" style="color:var(--md-subtext)">Menghubungkan...</span>
+        </div>
+        <div class="sidebar-actions">
+          <button type="button" class="btn btn-tonal btn-sm flex-1" data-action="toggle-theme" title="Ganti tema terang/gelap">
+            <svg class="ico ico-sm" id="sb-theme-icon"><use href="#i-moon"/></svg>
+            <span id="sb-theme-label">Mode Gelap</span>
+          </button>
+          <button type="button" class="btn-icon bordered" data-action="refresh-current" title="Muat ulang halaman aktif" aria-label="Muat ulang">
+            <svg class="ico ico-sm"><use href="#i-refresh"/></svg>
+          </button>
+          <button type="button" id="sb-logout-btn" class="btn-icon bordered hidden" data-action="logout" title="Keluar" aria-label="Keluar">
+            <svg class="ico ico-sm"><use href="#i-logout"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="main-wrap">
+      <!-- Mobile Sticky Topbar -->
+      <header class="mobile-topbar">
+        <div class="mobile-topbar-left">
+          <div class="brand-mark" style="width:30px;height:30px;border-radius:9px">
+            <svg class="ico"><use href="#i-router"/></svg>
+          </div>
+          <span id="mobile-page-title" class="mobile-topbar-title">Ringkasan</span>
+        </div>
+        <div class="mobile-topbar-actions">
+          <button type="button" class="btn-icon" data-action="refresh-current" aria-label="Muat ulang">
+            <svg class="ico"><use href="#i-refresh"/></svg>
+          </button>
+          <button type="button" class="btn-icon" data-action="toggle-theme" aria-label="Ganti tema">
+            <svg class="ico" id="mob-theme-icon"><use href="#i-moon"/></svg>
+          </button>
+          <button type="button" id="mob-logout-btn" class="btn-icon hidden" data-action="logout" aria-label="Keluar">
+            <svg class="ico"><use href="#i-logout"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Workspace Content -->
+      <main class="main-content">
+        <div id="auth-warning-banner" class="notice notice-warn hidden">
+          <svg class="ico" style="margin-top:1px"><use href="#i-alert"/></svg>
+          <div id="auth-warning-text"></div>
+        </div>
+
+        <!-- TAB 1: Ringkasan (Overview) -->
+        <section id="tab-overview" class="stack" data-panel="overview">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Ringkasan</h1>
+              <p class="page-sub">Gateway OpenAI &amp; Anthropic berbasis <span class="mono">agy</span> CLI.</p>
+            </div>
+            <div class="page-actions">
+              <span id="ov-strategy-badge" class="badge badge-primary">Strategi: -</span>
+              <span id="ov-agy-badge" class="badge badge-neutral mono">agy -</span>
+              <button type="button" class="btn btn-tonal btn-sm" data-action="refresh-overview">
+                <svg class="ico ico-sm"><use href="#i-refresh"/></svg>
+                <span>Muat Ulang</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid-4" id="ov-kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Total Request</span>
+                <span class="kpi-icon"><svg class="ico ico-sm"><use href="#i-activity"/></svg></span>
+              </div>
+              <div id="ov-kpi-req" class="kpi-value">0</div>
+              <div id="ov-kpi-req-sub" class="kpi-foot">24 jam terakhir</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Token Dipakai</span>
+                <span class="kpi-icon"><svg class="ico ico-sm"><use href="#i-zap"/></svg></span>
+              </div>
+              <div id="ov-kpi-tok" class="kpi-value accent">0</div>
+              <div id="ov-kpi-tok-sub" class="kpi-foot">0 in / 0 out</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Rata-rata Latency</span>
+                <span class="kpi-icon"><svg class="ico ico-sm"><use href="#i-clock"/></svg></span>
+              </div>
+              <div id="ov-kpi-lat" class="kpi-value">0 ms</div>
+              <div id="ov-kpi-lat-sub" class="kpi-foot">P95: 0 ms</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Kuota Tersisa</span>
+                <span class="kpi-icon"><svg class="ico ico-sm"><use href="#i-gauge"/></svg></span>
+              </div>
+              <div id="ov-kpi-quota" class="kpi-value ok">-</div>
+              <div id="ov-kpi-quota-sub" class="kpi-foot">Rata-rata pool akun</div>
+            </div>
+          </div>
+
+          <div class="card stack-sm">
+            <div class="card-head" style="margin-bottom:4px">
+              <div>
+                <h2 class="card-title"><svg class="ico ico-sm"><use href="#i-terminal"/></svg>Endpoint Cepat</h2>
+                <p class="card-sub">Pakai key <span class="mono">agyr-</span>.</p>
+              </div>
+              <button type="button" class="btn btn-tonal btn-xs" data-tab-jump="keys">
+                <span>Kelola API Keys</span>
+                <svg class="ico ico-sm"><use href="#i-arrow-right"/></svg>
+              </button>
+            </div>
+            <div class="grid-2">
+              <div class="stack-sm" style="gap:5px">
+                <span class="text-sub" style="font-weight:600">OpenAI-Compatible Base URL</span>
+                <div class="endpoint-box">
+                  <span id="ov-openai-url" class="endpoint-url">-</span>
+                  <button type="button" class="btn btn-tonal btn-xs" data-action="copy-text-el" data-target="ov-openai-url">
+                    <svg class="ico ico-sm"><use href="#i-copy"/></svg>
+                    <span>Salin</span>
+                  </button>
+                </div>
+              </div>
+              <div class="stack-sm" style="gap:5px">
+                <span class="text-sub" style="font-weight:600">Anthropic Messages Endpoint</span>
+                <div class="endpoint-box">
+                  <span id="ov-anthropic-url" class="endpoint-url">-</span>
+                  <button type="button" class="btn btn-tonal btn-xs" data-action="copy-text-el" data-target="ov-anthropic-url">
+                    <svg class="ico ico-sm"><use href="#i-copy"/></svg>
+                    <span>Salin</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="row" style="margin-top:4px">
+              <span id="ov-meta-uptime" class="badge badge-neutral mono">Uptime: -</span>
+              <span id="ov-meta-accounts" class="badge badge-neutral">0 akun aktif</span>
+              <span id="ov-meta-keys" class="badge badge-neutral">0 API key aktif</span>
+            </div>
+          </div>
+
+          <div class="companion-card">
+            <div class="companion-left">
+              <div class="companion-ico">
+                <svg class="ico ico-lg"><use href="#i-smartphone"/></svg>
+              </div>
+              <div>
+                <div class="companion-title">Pakai di R4xAssist</div>
+                <p class="companion-desc">Tempel Base URL <span class="mono">/v1</span> dan API Key di R4xAssist.</p>
+              </div>
+            </div>
+            <button type="button" class="btn btn-pri btn-sm" data-action="open-r4x-snippet">
+              <span>Lihat Panduan</span>
+              <svg class="ico ico-sm"><use href="#i-arrow-right"/></svg>
+            </button>
+          </div>
+
+          <div class="grid-2-1">
+            <div class="card">
+              <div class="card-head">
+                <h2 class="card-title"><svg class="ico ico-sm"><use href="#i-gauge"/></svg>Ringkasan Kuota Akun</h2>
+                <button type="button" class="btn btn-ghost btn-xs" data-tab-jump="quota">
+                  <span>Lihat Semua</span>
+                  <svg class="ico ico-sm"><use href="#i-arrow-right"/></svg>
+                </button>
+              </div>
+              <div id="ov-quota-summary" class="stack-sm">
+                <div class="empty-state">Memuat kuota...</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2 class="card-title"><svg class="ico ico-sm"><use href="#i-activity"/></svg>Aktivitas Terbaru</h2>
+                <button type="button" class="btn btn-ghost btn-xs" data-tab-jump="stats">
+                  <span>Statistik</span>
+                  <svg class="ico ico-sm"><use href="#i-arrow-right"/></svg>
+                </button>
+              </div>
+              <div id="ov-recent-activity" class="activity-list">
+                <div class="empty-state">Belum ada aktivitas.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: Kuota (Quota) -->
+        <section id="tab-quota" class="stack hidden" data-panel="quota">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Kuota Akun</h1>
+              <p class="page-sub">Menampilkan cache tanpa memuat semua akun otomatis. Akun nonaktif selalu dilewati.</p>
+            </div>
+            <div class="page-actions">
+              <span id="quota-updated-at" class="text-sub mono">Diperbarui: -</span>
+              <button type="button" id="btn-refresh-all-quotas" class="btn btn-pri btn-sm" data-action="refresh-all-quotas">
+                <svg class="ico ico-sm"><use href="#i-refresh"/></svg>
+                <span>Refresh Aktif</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid-4" id="quota-summary-grid">
+            <div class="kpi-card">
+              <span class="kpi-label">Total Akun</span>
+              <div id="q-sum-total" class="kpi-value">0</div>
+              <span id="q-sum-data" class="kpi-foot">0 terbaca</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Rata-rata Sisa</span>
+              <div id="q-sum-avg" class="kpi-value ok">-</div>
+              <span id="q-sum-min" class="kpi-foot">Terendah: -</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Sehat (&gt;50%)</span>
+              <div id="q-sum-healthy" class="kpi-value ok">0</div>
+              <span class="kpi-foot">Siap</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Rendah / Kritis</span>
+              <div id="q-sum-low" class="kpi-value warn">0</div>
+              <span class="kpi-foot">Perlu dipantau / failover</span>
+            </div>
+          </div>
+
+          <div id="quota-accounts-list" class="stack">
+            <div class="card empty-state">Memuat data kuota akun...</div>
+          </div>
+        </section>
+
+        <!-- TAB 3: Statistik (Statistics) -->
+        <section id="tab-stats" class="stack hidden" data-panel="stats">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Statistik &amp; Log</h1>
+              <p class="page-sub">Analisis pemakaian token, latensi, failover, dan riwayat request.</p>
+            </div>
+            <div class="page-actions">
+              <div class="segmented" role="tablist" aria-label="Rentang waktu statistik">
+                <button type="button" class="seg-btn active" data-range="24h">24j</button>
+                <button type="button" class="seg-btn" data-range="7d">7h</button>
+                <button type="button" class="seg-btn" data-range="30d">30h</button>
+                <button type="button" class="seg-btn" data-range="all">Semua</button>
+              </div>
+              <button type="button" class="btn btn-err btn-sm" data-action="confirm-reset-stats">
+                <svg class="ico ico-sm"><use href="#i-trash"/></svg>
+                <span>Reset</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid-4">
+            <div class="kpi-card">
+              <span class="kpi-label">Total Request</span>
+              <div id="st-req" class="kpi-value">0</div>
+              <span id="st-req-sub" class="kpi-foot">0% sukses</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Total Token</span>
+              <div id="st-tok" class="kpi-value accent">0</div>
+              <span id="st-tok-sub" class="kpi-foot">0 in / 0 out</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Latensi Avg / P95</span>
+              <div id="st-lat" class="kpi-value">0 ms</div>
+              <span id="st-lat-sub" class="kpi-foot">P95: 0 ms</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Failover</span>
+              <div id="st-failover" class="kpi-value">0</div>
+              <span id="st-err-sub" class="kpi-foot">0 request error</span>
+            </div>
+          </div>
+
+          <div class="card stack-sm">
+            <div class="card-head" style="margin-bottom:4px">
+              <div>
+                <h2 class="card-title"><svg class="ico ico-sm"><use href="#i-bar-chart"/></svg>Tren Pemakaian</h2>
+                <p id="st-chart-sub" class="card-sub">Distribusi request &amp; token pada rentang terpilih.</p>
+              </div>
+              <div class="segmented">
+                <button type="button" class="seg-btn active-soft" data-chart-metric="requests">Request</button>
+                <button type="button" class="seg-btn" data-chart-metric="tokens">Token</button>
+              </div>
+            </div>
+            <div id="st-chart-wrap" class="chart-wrap">
+              <div class="empty-state">Belum ada data grafik.</div>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="card">
+              <div class="card-head"><h2 class="card-title">Per Model</h2></div>
+              <div id="st-by-model" class="table-wrap"><div class="empty-state">Belum ada data.</div></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h2 class="card-title">Per Akun</h2></div>
+              <div id="st-by-account" class="table-wrap"><div class="empty-state">Belum ada data.</div></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h2 class="card-title">Per API Key</h2></div>
+              <div id="st-by-key" class="table-wrap"><div class="empty-state">Belum ada data.</div></div>
+            </div>
+          </div>
+
+          <div class="card stack-sm">
+            <div class="card-head" style="margin-bottom:4px">
+              <div>
+                <h2 class="card-title">Log Request</h2>
+                <p id="st-log-count" class="card-sub">Menampilkan 0 log</p>
+              </div>
+              <button type="button" class="btn btn-tonal btn-xs" data-action="refresh-logs">
+                <svg class="ico ico-sm"><use href="#i-refresh"/></svg>
+                <span>Muat Ulang Log</span>
+              </button>
+            </div>
+            <div class="filter-bar">
+              <input id="log-filter-search" type="search" class="input input-sm" placeholder="Cari model, key, akun, error..." />
+              <select id="log-filter-model" class="select select-sm" aria-label="Filter model">
+                <option value="">Semua Model</option>
+              </select>
+              <select id="log-filter-account" class="select select-sm" aria-label="Filter akun">
+                <option value="">Semua Akun</option>
+              </select>
+              <select id="log-filter-key" class="select select-sm" aria-label="Filter API key">
+                <option value="">Semua Key</option>
+              </select>
+              <select id="log-filter-status" class="select select-sm" aria-label="Filter status">
+                <option value="">Semua Status</option>
+                <option value="ok">Sukses</option>
+                <option value="error">Error</option>
+              </select>
+            </div>
+            <div id="st-logs-wrap" class="table-wrap">
+              <div class="empty-state">Belum ada log request.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: API Keys & Endpoint -->
+        <section id="tab-keys" class="stack hidden" data-panel="keys">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">API Keys &amp; Endpoint</h1>
+              <p class="page-sub">Kelola key <span class="mono">agyr-</span> untuk client API.</p>
+            </div>
+            <div class="page-actions">
+              <button type="button" class="btn btn-pri btn-sm" data-action="open-create-key">
+                <svg class="ico ico-sm"><use href="#i-plus"/></svg>
+                <span>Buat API Key</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card stack-sm">
+              <div class="row-between">
+                <span class="card-title"><svg class="ico ico-sm"><use href="#i-layers"/></svg>OpenAI-Compatible Base URL</span>
+                <span class="badge badge-ok">POST /chat/completions</span>
+              </div>
+              <p class="card-sub">OpenAI SDK · 9Router · R4xAssist</p>
+              <div class="endpoint-box">
+                <span id="ep-openai-url" class="endpoint-url">-</span>
+                <button type="button" class="btn btn-tonal btn-xs" data-action="copy-text-el" data-target="ep-openai-url">
+                  <svg class="ico ico-sm"><use href="#i-copy"/></svg>
+                  <span>Salin</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="card stack-sm">
+              <div class="row-between">
+                <span class="card-title"><svg class="ico ico-sm"><use href="#i-shield"/></svg>Anthropic Messages Endpoint</span>
+                <span class="badge badge-primary">POST /v1/messages</span>
+              </div>
+              <p class="card-sub">Messages API · Streaming SSE</p>
+              <div class="endpoint-box">
+                <span id="ep-anthropic-url" class="endpoint-url">-</span>
+                <button type="button" class="btn btn-tonal btn-xs" data-action="copy-text-el" data-target="ep-anthropic-url">
+                  <svg class="ico ico-sm"><use href="#i-copy"/></svg>
+                  <span>Salin</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card stack-sm" id="quick-tunnel-card">
+            <div class="card-head" style="margin-bottom:2px">
+              <div>
+                <h2 class="card-title"><svg class="ico ico-sm"><use href="#i-zap"/></svg>Quick Tunnel (trycloudflare.com)</h2>
+                <p class="card-sub">Buka AGY Router dari HP / perangkat lain tanpa domain.</p>
+              </div>
+              <span id="tunnel-status-badge" class="badge badge-neutral">Mati</span>
+            </div>
+            <div id="tunnel-url-wrap" class="endpoint-box hidden">
+              <span id="tunnel-url-text" class="endpoint-url">-</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="btn btn-tonal btn-xs" data-action="copy-text-el" data-target="tunnel-url-text" data-copy-label="URL Tunnel">
+                  <svg class="ico ico-sm"><use href="#i-copy"/></svg>
+                  <span>Salin URL</span>
+                </button>
+                <button type="button" class="btn btn-tonal btn-xs" data-action="copy-tunnel-v1">
+                  <span>Salin /v1</span>
+                </button>
+              </div>
+            </div>
+            <div id="tunnel-err-text" class="text-err hidden"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" id="btn-tunnel-start" class="btn btn-pri btn-sm" data-action="start-tunnel">
+                <span>Aktifkan Quick Tunnel</span>
+              </button>
+              <button type="button" id="btn-tunnel-stop" class="btn btn-tonal btn-sm hidden" data-action="stop-tunnel">
+                <span>Matikan Tunnel</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="card stack-sm">
+            <div class="card-head" style="margin-bottom:2px">
+              <div>
+                <h2 class="card-title">Daftar API Keys</h2>
+                <p id="keys-count-sub" class="card-sub">0 key tersimpan</p>
+              </div>
+              <button type="button" class="btn btn-tonal btn-xs" data-action="refresh-keys">
+                <svg class="ico ico-sm"><use href="#i-refresh"/></svg>
+                <span>Muat Ulang</span>
+              </button>
+            </div>
+            <div id="keys-table-wrap" class="table-wrap">
+              <div class="empty-state">Belum ada API key.</div>
+            </div>
+          </div>
+
+          <div class="card stack-sm">
+            <div class="card-head" style="margin-bottom:2px">
+              <div>
+                <h2 class="card-title"><svg class="ico ico-sm"><use href="#i-terminal"/></svg>Snippet Integrasi</h2>
+                <p class="card-sub">Ganti <span class="mono">AGY_ROUTER_API_KEY</span> dengan key aktif.</p>
+              </div>
+            </div>
+            <div class="segmented" role="tablist" aria-label="Tab snippet integrasi">
+              <button type="button" class="seg-btn active" data-snippet="curlOpenai">cURL (OpenAI)</button>
+              <button type="button" class="seg-btn" data-snippet="curlAnthropic">cURL (Anthropic)</button>
+              <button type="button" class="seg-btn" data-snippet="pythonOpenai">Python SDK</button>
+              <button type="button" class="seg-btn" data-snippet="customClient">9Router / Client</button>
+              <button type="button" class="seg-btn" data-snippet="r4xassist">R4xAssist</button>
+            </div>
+            <div id="snippet-r4x-note" class="notice notice-info hidden">
+              <svg class="ico" style="margin-top:1px"><use href="#i-smartphone"/></svg>
+              <div>
+                <strong>Langkah cepat di R4xAssist:</strong> Buka <strong>Pengaturan → Koneksi / Provider → Custom OpenAI-Compatible</strong>, tempel <strong>Base URL</strong> (<span class="mono" id="r4x-base-url-inline">-</span>), masukkan API Key <span class="mono">agyr-...</span>, lalu tekan ambil daftar model otomatis dari <span class="mono">/v1/models</span>.
+              </div>
+            </div>
+            <div class="code-panel">
+              <div class="code-panel-head">
+                <span id="snippet-title">cURL (OpenAI)</span>
+                <button type="button" class="btn btn-tonal btn-xs" data-action="copy-text-el" data-target="snippet-code">
+                  <svg class="ico ico-sm"><use href="#i-copy"/></svg>
+                  <span>Salin Snippet</span>
+                </button>
+              </div>
+              <pre id="snippet-code" class="code-pre">Memuat snippet...</pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 5: Akun & Routing -->
+        <section id="tab-accounts" class="stack hidden" data-panel="accounts">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Akun &amp; Routing</h1>
+              <p class="page-sub">Kelola pool profil <span class="mono">agy</span> CLI, strategi pemilihan akun, dan pengaturan failover.</p>
+            </div>
+            <div class="page-actions">
+              <button type="button" class="btn btn-pri btn-sm" data-action="open-add-account">
+                <svg class="ico ico-sm"><use href="#i-plus"/></svg>
+                <span>Tambah Akun</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="card stack-sm">
+            <div class="card-head" style="margin-bottom:2px">
+              <div>
+                <h2 class="card-title"><svg class="ico ico-sm"><use href="#i-users"/></svg>Pool Akun CLI</h2>
+                <p id="accounts-count-sub" class="card-sub">Mode 1 akun aktif — nyalakan 1 akun maka yang lain otomatis mati.</p>
+              </div>
+              <button type="button" class="btn btn-tonal btn-xs" data-action="refresh-accounts">
+                <svg class="ico ico-sm"><use href="#i-refresh"/></svg>
+                <span>Muat Ulang</span>
+              </button>
+            </div>
+            <div id="accounts-list" class="stack-sm">
+              <div class="empty-state">Memuat daftar akun...</div>
+            </div>
+          </div>
+
+          <div class="grid-2-1">
+            <div class="card stack-sm">
+              <div class="card-head" style="margin-bottom:2px">
+                <div>
+                  <h2 class="card-title">Strategi Routing</h2>
+                  <p class="card-sub">Urutan pemilihan akun.</p>
+                </div>
+                <span id="strategy-idle-badge" class="badge badge-neutral hidden">1 akun aktif · routing idle</span>
+              </div>
+              <div class="strategy-grid" id="strategy-grid">
+                <button type="button" class="strategy-card" data-strategy="off">
+                  <div class="strategy-card-top">
+                    <span class="strategy-name">Nonaktif</span>
+                    <span class="badge badge-neutral mono" style="font-size:10px">off</span>
+                  </div>
+                  <p class="strategy-desc">1 akun utama, tanpa failover.</p>
+                </button>
+                <button type="button" class="strategy-card" data-strategy="highest-quota">
+                  <div class="strategy-card-top">
+                    <span class="strategy-name">Highest Quota</span>
+                    <span class="badge badge-primary mono" style="font-size:10px">highest-quota</span>
+                  </div>
+                  <p class="strategy-desc">Prioritas sisa kuota tertinggi.</p>
+                </button>
+                <button type="button" class="strategy-card" data-strategy="priority">
+                  <div class="strategy-card-top">
+                    <span class="strategy-name">Priority</span>
+                    <span class="badge badge-neutral mono" style="font-size:10px">priority</span>
+                  </div>
+                  <p class="strategy-desc">Angka prioritas terbesar (100 → 50 → 10).</p>
+                </button>
+                <button type="button" class="strategy-card" data-strategy="round-robin">
+                  <div class="strategy-card-top">
+                    <span class="strategy-name">Round Robin</span>
+                    <span class="badge badge-neutral mono" style="font-size:10px">round-robin</span>
+                  </div>
+                  <p class="strategy-desc">Bergilir merata.</p>
+                </button>
+                <button type="button" class="strategy-card" data-strategy="least-used">
+                  <div class="strategy-card-top">
+                    <span class="strategy-name">Least Used</span>
+                    <span class="badge badge-neutral mono" style="font-size:10px">least-used</span>
+                  </div>
+                  <p class="strategy-desc">Beban request terendah.</p>
+                </button>
+              </div>
+            </div>
+
+            <form id="settings-form" class="card stack-sm" autocomplete="off">
+              <div class="card-head" style="margin-bottom:2px">
+                <div>
+                  <h2 class="card-title">Failover &amp; Cooldown</h2>
+                  <p class="card-sub">Batas error &amp; timeout.</p>
+                </div>
+              </div>
+              <div class="form-grid-2">
+                <div class="field">
+                  <label class="field-label" for="set-quota-threshold">Ambang Kuota (%)</label>
+                  <input id="set-quota-threshold" type="number" min="0" max="95" class="input input-sm mono" />
+                </div>
+                <div class="field">
+                  <label class="field-label" for="set-cooldown">Cooldown Error (dtk)</label>
+                  <input id="set-cooldown" type="number" min="5" max="86400" class="input input-sm mono" />
+                </div>
+                <div class="field">
+                  <label class="field-label" for="set-timeout">Timeout Request (dtk)</label>
+                  <input id="set-timeout" type="number" min="10" max="600" class="input input-sm mono" />
+                </div>
+                <div class="field">
+                  <label class="field-label" for="set-max-concurrent">Maks. Paralel/Akun</label>
+                  <input id="set-max-concurrent" type="number" min="1" max="16" class="input input-sm mono" />
+                </div>
+                <div class="field" style="grid-column:1 / -1">
+                  <label class="field-label" for="set-max-failover">Maks. Failover</label>
+                  <input id="set-max-failover" type="number" min="1" max="10" class="input input-sm mono" />
+                </div>
+              </div>
+              <div class="field">
+                <label class="field-label" for="set-default-model">Model Default</label>
+                <input id="set-default-model" type="text" class="input input-sm mono" placeholder="otomatis" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="set-public-url">Public Base URL (opsional)</label>
+                <input id="set-public-url" type="url" class="input input-sm mono" placeholder="https://router.domain.com" />
+                <span class="field-hint">Untuk URL endpoint &amp; snippet.</span>
+              </div>
+              <div class="row-between" style="padding-top:4px;justify-content:flex-end">
+                <button type="submit" id="btn-save-settings" class="btn btn-pri btn-sm">Simpan Pengaturan</button>
+              </div>
+            </form>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Mobile Bottom Nav -->
+    <nav class="bottom-nav" aria-label="Navigasi mobile">
+      <button type="button" class="bottom-nav-item active" data-tab="overview">
+        <svg class="ico"><use href="#i-grid"/></svg>
+        <span>Ringkasan</span>
+      </button>
+      <button type="button" class="bottom-nav-item" data-tab="quota">
+        <svg class="ico"><use href="#i-gauge"/></svg>
+        <span>Kuota</span>
+      </button>
+      <button type="button" class="bottom-nav-item" data-tab="stats">
+        <svg class="ico"><use href="#i-bar-chart"/></svg>
+        <span>Statistik</span>
+      </button>
+      <button type="button" class="bottom-nav-item" data-tab="keys">
+        <svg class="ico"><use href="#i-key"/></svg>
+        <span>Keys</span>
+      </button>
+      <button type="button" class="bottom-nav-item" data-tab="accounts">
+        <svg class="ico"><use href="#i-users"/></svg>
+        <span>Akun</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL: Create API Key -->
+  <div id="modal-create-key" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="mk-title">
+    <form id="form-create-key" class="modal-card" autocomplete="off">
+      <div class="modal-head">
+        <h3 id="mk-title" class="modal-title">Buat API Key Baru</h3>
+        <button type="button" class="btn-icon" data-close-modal="modal-create-key" aria-label="Tutup">
+          <svg class="ico"><use href="#i-x"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label class="field-label" for="ck-name">Nama Key</label>
+          <input id="ck-name" type="text" class="input" placeholder="Mis. R4xAssist HP, Laptop, n8n" maxlength="64" required />
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label class="field-label" for="ck-rpm">Batas RPM (0 = tanpa batas)</label>
+            <input id="ck-rpm" type="number" min="0" max="10000" value="60" class="input mono" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="ck-daily">Batas Token/Hari (0 = bebas)</label>
+            <input id="ck-daily" type="number" min="0" step="1000" value="0" class="input mono" />
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label">Model Diizinkan (kosong = semua)</label>
+          <div id="ck-models-list" class="check-grid">
+            <span class="text-sub">Memuat model...</span>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label">Akun Diizinkan (kosong = semua)</label>
+          <div id="ck-accounts-list" class="check-grid">
+            <span class="text-sub">Memuat akun...</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-tonal btn-sm" data-close-modal="modal-create-key">Batal</button>
+        <button type="submit" id="btn-submit-create-key" class="btn btn-pri btn-sm">Buat Key</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- MODAL: One-time API Key Reveal -->
+  <div id="modal-reveal-key" class="modal-backdrop hidden" data-no-backdrop-close="1" role="dialog" aria-modal="true" aria-labelledby="mrk-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="mrk-title" class="modal-title">API Key Berhasil Dibuat</h3>
+      </div>
+      <div class="modal-body">
+        <div class="notice notice-warn">
+          <svg class="ico" style="margin-top:1px"><use href="#i-alert"/></svg>
+          <div><strong>Simpan sekarang.</strong> Hanya tampil sekali.</div>
+        </div>
+        <div class="field">
+          <span class="field-label" id="mrk-name">Key</span>
+          <div id="mrk-secret" class="key-reveal-box"></div>
+        </div>
+        <button type="button" class="btn btn-pri" data-action="copy-text-el" data-target="mrk-secret" style="width:100%">
+          <svg class="ico ico-sm"><use href="#i-copy"/></svg>
+          <span>Salin Key</span>
+        </button>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-tonal btn-sm" data-close-modal="modal-reveal-key">Saya Sudah Menyalin</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Add Account -->
+  <div id="modal-add-account" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="maa-title">
+    <form id="form-add-account" class="modal-card" autocomplete="off">
+      <div class="modal-head">
+        <h3 id="maa-title" class="modal-title">Tambah Profil Akun</h3>
+        <button type="button" class="btn-icon" data-close-modal="modal-add-account" aria-label="Tutup">
+          <svg class="ico"><use href="#i-x"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label class="field-label" for="aa-label">Label Akun</label>
+          <input id="aa-label" type="text" class="input" placeholder="Mis. Akun Kerja, Backup 2" maxlength="64" required />
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label class="field-label" for="aa-priority">Prioritas (besar = utama)</label>
+            <input id="aa-priority" type="number" min="0" max="1000" value="50" class="input mono" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="aa-weight">Bobot</label>
+            <input id="aa-weight" type="number" min="1" max="100" value="1" class="input mono" />
+          </div>
+        </div>
+        <div class="notice notice-info">
+          <svg class="ico" style="margin-top:1px"><use href="#i-info"/></svg>
+          <div>Terpisah dari akun <span class="mono">default</span>. Lanjut login Google langsung dari sini.</div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-tonal btn-sm" data-close-modal="modal-add-account">Batal</button>
+        <button type="submit" id="btn-submit-add-account" class="btn btn-pri btn-sm">Buat &amp; Login</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- MODAL: Mobile OAuth Login -->
+  <div id="modal-login-cmd" class="modal-backdrop hidden" data-no-backdrop-close="1" role="dialog" aria-modal="true" aria-labelledby="mlc-title">
+    <form id="form-complete-login" class="modal-card" autocomplete="off">
+      <div class="modal-head">
+        <h3 id="mlc-title" class="modal-title">Login Google · <span id="mlc-label">-</span></h3>
+        <button type="button" class="btn-icon" data-close-modal="modal-login-cmd" aria-label="Tutup">
+          <svg class="ico"><use href="#i-x"/></svg>
+        </button>
+      </div>
+      <div class="modal-body stack-sm">
+        <input id="mlc-account-id" type="hidden" />
+        <div id="mlc-loading" class="text-sub">Menyiapkan link login Google...</div>
+        <div id="mlc-error" class="notice notice-warn hidden"></div>
+        <div id="mlc-oauth-box" class="stack-sm hidden">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a id="mlc-open-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-pri btn-sm" style="flex:1;justify-content:center;text-decoration:none">
+              <svg class="ico ico-sm"><use href="#i-arrow-right"/></svg>
+              <span>Buka Login Google</span>
+            </a>
+            <button type="button" class="btn btn-tonal btn-sm" data-action="copy-oauth-url">
+              <svg class="ico ico-sm"><use href="#i-copy"/></svg>
+              <span>Salin Link</span>
+            </button>
+          </div>
+          <div class="field">
+            <label class="field-label" for="mlc-code-input">Tempel Kode / URL Callback</label>
+            <textarea id="mlc-code-input" class="input mono" rows="3" placeholder="https://antigravity.google/oauth-callback?code=..." required></textarea>
+          </div>
+        </div>
+        <details style="margin-top:4px">
+          <summary class="text-sub" style="cursor:pointer;user-select:none">Opsi terminal</summary>
+          <div class="code-panel" style="margin-top:8px">
+            <div class="code-panel-head">
+              <span>CLI</span>
+              <button type="button" class="btn btn-tonal btn-xs" data-action="copy-text-el" data-target="mlc-cmd">
+                <svg class="ico ico-sm"><use href="#i-copy"/></svg>
+                <span>Salin</span>
+              </button>
+            </div>
+            <pre id="mlc-cmd" class="code-pre"></pre>
+          </div>
+        </details>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-tonal btn-sm" data-close-modal="modal-login-cmd">Batal</button>
+        <button type="submit" id="mlc-submit-btn" class="btn btn-pri btn-sm">Verifikasi &amp; Simpan</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- MODAL: Edit Account Priority/Weight -->
+  <div id="modal-edit-account" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="mea-title">
+    <form id="form-edit-account" class="modal-card modal-sm" autocomplete="off">
+      <div class="modal-head">
+        <h3 id="mea-title" class="modal-title">Edit Akun</h3>
+        <button type="button" class="btn-icon" data-close-modal="modal-edit-account" aria-label="Tutup">
+          <svg class="ico"><use href="#i-x"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <input id="ea-id" type="hidden" />
+        <div class="field">
+          <label class="field-label" for="ea-label">Label</label>
+          <input id="ea-label" type="text" class="input" maxlength="64" required />
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label class="field-label" for="ea-priority">Prioritas (besar = utama)</label>
+            <input id="ea-priority" type="number" min="0" max="1000" class="input mono" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="ea-weight">Bobot</label>
+            <input id="ea-weight" type="number" min="1" max="100" class="input mono" />
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="ea-tier">Langganan / Plan (opsional)</label>
+          <input id="ea-tier" type="text" class="input" maxlength="64" placeholder="Otomatis (mis. Google AI Pro · Trial)" />
+          <span class="field-hint">Kosongkan untuk deteksi otomatis dari token / struktur kuota CLI.</span>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-tonal btn-sm" data-close-modal="modal-edit-account">Batal</button>
+        <button type="submit" class="btn btn-pri btn-sm">Simpan</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- MODAL: Reusable Confirmation -->
+  <div id="modal-confirm" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="mc-title">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3 id="mc-title" class="modal-title">Konfirmasi</h3>
+        <button type="button" class="btn-icon" data-close-modal="modal-confirm" aria-label="Tutup">
+          <svg class="ico"><use href="#i-x"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="mc-message" style="font-size:13px;color:var(--md-text);line-height:1.5"></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-tonal btn-sm" id="mc-cancel-btn">Batal</button>
+        <button type="button" class="btn btn-err btn-sm" id="mc-ok-btn">Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="/app.js?v=6"></script>
+</body>
+</html>

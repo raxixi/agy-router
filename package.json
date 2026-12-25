@@ -1,0 +1,15 @@
+{
+  "name": "agy-router",
+  "version": "1.0.0",
+  "description": "Local multi-account OpenAI/Anthropic-compatible API router powered strictly by the official agy CLI binary",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "check": "node --check src/config.js src/store.js src/agy-runner.js src/accounts.js src/quota.js src/keys.js src/stats.js src/router-engine.js src/openai.js src/anthropic.js src/server.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "private": true
+}

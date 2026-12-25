@@ -1,0 +1,29 @@
+[Unit]
+Description=AGY Router — OpenAI & Anthropic Compatible Local API Router for Antigravity CLI
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/agy-router
+ExecStart=/usr/bin/node /opt/agy-router/src/server.js
+Restart=on-failure
+RestartSec=3
+
+# Optional environment overrides (create /opt/agy-router/.env with chmod 0600)
+EnvironmentFile=-/opt/agy-router/.env
+Environment=NODE_ENV=production
+Environment=HOME=/root
+Environment=AGY_ROUTER_HOST=127.0.0.1
+Environment=AGY_ROUTER_PORT=8094
+Environment=AGY_ROUTER_DATA_DIR=/opt/agy-router/data
+Environment=AGY_BIN=/usr/local/bin/agy
+
+# Basic process limits
+NoNewPrivileges=true
+LimitNOFILE=65536
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=agy-router
+
+[Install]
+WantedBy=multi-user.target
