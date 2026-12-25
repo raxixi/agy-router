@@ -355,22 +355,6 @@
             </div>
           </div>
 
-          <div class="companion-card">
-            <div class="companion-left">
-              <div class="companion-ico">
-                <svg class="ico ico-lg"><use href="#i-smartphone"/></svg>
-              </div>
-              <div>
-                <div class="companion-title">Pakai di R4xAssist</div>
-                <p class="companion-desc">Tempel Base URL <span class="mono">/v1</span> dan API Key di R4xAssist.</p>
-              </div>
-            </div>
-            <button type="button" class="btn btn-pri btn-sm" data-action="open-r4x-snippet">
-              <span>Lihat Panduan</span>
-              <svg class="ico ico-sm"><use href="#i-arrow-right"/></svg>
-            </button>
-          </div>
-
           <div class="grid-2-1">
             <div class="card">
               <div class="card-head">
@@ -711,7 +695,12 @@
             </div>
           </div>
 
-          <div class="grid-2-1">
+          <details class="card" style="padding:14px 16px">
+            <summary style="cursor:pointer;font-weight:600;font-size:13.5px;color:var(--md-text);list-style:none;display:flex;align-items:center;justify-content:space-between">
+              <span>Pengaturan Routing &amp; Failover Lanjutan</span>
+              <span class="badge badge-neutral mono" style="font-size:10px">opsional</span>
+            </summary>
+            <div class="grid-2-1" style="margin-top:14px">
             <div class="card stack-sm">
               <div class="card-head" style="margin-bottom:2px">
                 <div>
@@ -801,7 +790,8 @@
                 <button type="submit" id="btn-save-settings" class="btn btn-pri btn-sm">Simpan Pengaturan</button>
               </div>
             </form>
-          </div>
+            </div>
+          </details>
         </section>
       </main>
     </div>
