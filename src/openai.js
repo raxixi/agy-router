@@ -144,8 +144,22 @@ export function extractOpenAiContent(content) {
     } else if (type === "input_audio") {
       parts.push("[audio attachment omitted]");
     } else if (type === "file") {
-      const name = item.file?.filename || item.filename || "file";
-      parts.push(`[file attachment omitted: ${String(name).slice(0, 120)}]`);
+      const name = String(item.file?.filename || item.filename || "file").slice(0, 120);
+      const rawData = item.file?.file_data || item.file_data || "";
+      if (typeof rawData === "string" && rawData.startsWith("data:")) {
+        try {
+          const savedPath = saveDataUrlToTemp(rawData);
+          if (savedPath) {
+            parts.push(`[Lampiran file "${name}" tersimpan di: ${savedPath} — panggil tool read_file pada path tersebut untuk membacanya]`);
+          } else {
+            parts.push(`[file attachment omitted: ${name}]`);
+          }
+        } catch {
+          parts.push(`[file attachment omitted: ${name}]`);
+        }
+      } else {
+        parts.push(`[file attachment omitted: ${name}]`);
+      }
     } else if (typeof item.text === "string") {
       parts.push(item.text);
     }
