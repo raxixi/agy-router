@@ -1,52 +1,86 @@
 # AGY Router
 
-Gateway API **OpenAI-compatible** (`/v1/chat/completions`, `/v1/models`) & **Anthropic-compatible** (`/v1/messages`) di atas **Google Antigravity CLI (`agy`)**, lengkap dengan dashboard web mobile-friendly, multi-akun terisolasi, dan **Cloudflare Quick Tunnel (`trycloudflare.com`)**.
+Gateway API **OpenAI-compatible** (`/v1/chat/completions`, `/v1/models`) & **Anthropic-compatible** (`/v1/messages`) di atas **Google Antigravity CLI (`agy`)**, lengkap dengan dashboard web mobile-friendly, multi-akun terisolasi, ekstraksi `reasoning_content` (thinking), dan **Cloudflare Quick Tunnel (`trycloudflare.com`)**.
 
-## Setup Cepat (3 Langkah)
+## Alur Setup Lengkap
 
-1. **Siapkan config**
-   ```bash
-   cp .env.example .env
-   # Edit AGY_ROUTER_ADMIN_KEY dengan password/key acak Anda
-   ```
+```text
+1. Install CLI & Repo → 2. Isi .env → 3. Jalankan Server → 4. Login Akun agy
+→ 5. Buat API Key → 6. (Opsional) Quick Tunnel → 7. Pasang di Client / R4xAssist
+```
 
-2. **Jalankan server**
-   ```bash
-   npm start
-   ```
-   Dashboard terbuka di `http://127.0.0.1:8094`.
+### 1. Prasyarat & Install
+Pastikan di VPS/PC sudah tersedia **Node.js 18+**, **`agy` CLI** (`/usr/local/bin/agy`), dan opsional **`cloudflared`** (untuk Quick Tunnel):
 
-3. **Pakai di HP / R4xAssist / SDK**
-   - Login dashboard memakai `AGY_ROUTER_ADMIN_KEY`.
-   - Buka tab **Akun & Routing** → aktifkan akun `agy` (bisa login Google OAuth langsung dari browser HP).
-   - Buka tab **API Keys & Endpoint** → **Buat API Key** (`agyr-...`).
-   - Opsional: klik **Aktifkan Quick Tunnel** untuk mendapat URL publik `https://*.trycloudflare.com` tanpa domain atau port forwarding.
+```bash
+git clone https://github.com/raxixi/agy-router.git
+cd agy-router
+```
+*(Zero external npm dependencies — langsung jalan dengan Node.js bawaan.)*
 
-## Endpoint Utama
+### 2. Konfigurasi `.env`
+```bash
+cp .env.example .env
+nano .env
+```
+Yang wajib diisi cukup satu:
+```env
+AGY_ROUTER_ADMIN_KEY=password-acak-panjang-anda
+```
+*(Opsional: `AGY_ROUTER_PORT=8094`, `AGY_ROUTER_HOST=127.0.0.1`, `AGY_ROUTER_PUBLIC_URL=https://router.domain.com`.)*
+
+### 3. Jalankan Server
+- **Coba cepat:**
+  ```bash
+  npm start
+  ```
+- **Jalan terus 24/7 (`systemd`):**
+  ```bash
+  sudo cp agy-router.service /etc/systemd/system/
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now agy-router.service
+  ```
+Cek status:
+```bash
+curl http://127.0.0.1:8094/health
+```
+
+### 4. Login & Aktifkan Akun `agy`
+1. Buka dashboard (`http://127.0.0.1:8094` atau lewat domain/tunnel) → login memakai `AGY_ROUTER_ADMIN_KEY`.
+2. Masuk tab **Akun & Routing** → **Tambah Akun** → klik **Login**.
+3. Buka link Google OAuth di browser (bisa langsung dari HP) → tempel kode / URL callback → **Verifikasi & Simpan**.
+4. Aktifkan **1 akun utama** (mode eksklusif: menyalakan satu akun otomatis mematikan akun lain).
+
+### 5. Buat API Key
+1. Masuk tab **API Keys & Endpoint** → **Buat API Key**.
+2. Salin key berawalan **`agyr-...`** (hanya tampil sekali; di server disimpan sebagai hash SHA-256).
+
+### 6. (Opsional) Akses dari HP / Device Lain via Quick Tunnel
+Di tab **API Keys & Endpoint** → kartu **Quick Tunnel (`trycloudflare.com`)** → klik **Aktifkan Quick Tunnel** untuk mendapat URL HTTPS sementara tanpa domain & tanpa port forwarding.  
+*(Tunggu ~3–5 detik setelah URL muncul agar propagasi DNS Cloudflare selesai.)*
+
+### 7. Pasang di R4xAssist / OpenAI SDK / Client Lain
+- **Base URL (OpenAI-compatible):** `https://<domain-atau-trycloudflare>/v1` (atau `http://127.0.0.1:8094/v1`)
+- **API Key:** `agyr-...`
+- **Model:** tekan **Muat Model** (otomatis tarik dari `GET /v1/models`)
+- **Anthropic Messages endpoint:** `https://<domain-atau-trycloudflare>/v1/messages`
+
+---
+
+## Ringkasan Endpoint
 
 | Endpoint | Fungsi |
 |---|---|
 | `GET /health` | Cek status server |
 | `GET /v1/models` | Daftar model tersedia (`Authorization: Bearer agyr-...`) |
-| `POST /v1/chat/completions` | OpenAI-compatible (streaming SSE & `reasoning_content`) |
+| `POST /v1/chat/completions` | OpenAI-compatible (streaming SSE + `reasoning_content`) |
 | `POST /v1/messages` | Anthropic-compatible |
-| `GET/POST /api/tunnel/*` | Kontrol Quick Tunnel `trycloudflare.com` |
+| `GET /api/tunnel` | Status Quick Tunnel `trycloudflare.com` (admin) |
+| `POST /api/tunnel/start` | Aktifkan Quick Tunnel (admin) |
+| `POST /api/tunnel/stop` | Matikan Quick Tunnel (admin) |
 
-## Contoh Pakai (R4xAssist / OpenAI SDK)
-
-- **Base URL:** `http://127.0.0.1:8094/v1` (atau `https://<subdomain>.trycloudflare.com/v1`)
-- **API Key:** `agyr-...`
-
-## Menjalankan sebagai Service (systemd)
-
-```bash
-sudo cp agy-router.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now agy-router.service
-```
-
-## Keamanan
-
-- Folder `data/` (profil OAuth, hash API key, cache kuota, statistik) & `.env` diabaikan Git (`.gitignore`).
-- Seluruh tool lokal `agy` child diblokir (`DENY_ALL_TOOLS`) agar API eksternal tidak bisa mengakses file/shell host.
-- Admin `/api/*` terkunci `AGY_ROUTER_ADMIN_KEY` dengan rate limit login & cookie `HttpOnly`.
+## Catatan Keamanan & Fitur
+- **Aman untuk Git:** folder `data/` (profil OAuth, hash API key, cache kuota, statistik) dan `.env` otomatis diabaikan `.gitignore`.
+- **Tool host diblokir:** seluruh tool lokal child `agy` (file, bash, browser) dimatikan (`DENY_ALL_TOOLS`) agar request API dari luar tidak bisa mengakses server.
+- **Admin terkunci:** semua endpoint `/api/*` dilindungi `AGY_ROUTER_ADMIN_KEY`, rate limit login, dan cookie `HttpOnly`.
+- **Ekstraksi thinking:** membaca `PLANNER_RESPONSE.thinking` dari `transcript.jsonl` / `transcript_full.jsonl` dan meneruskannya sebagai `reasoning_content`.
