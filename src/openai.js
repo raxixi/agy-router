@@ -1,4 +1,29 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const UPLOAD_DIR = path.join(os.tmpdir(), "agy-router-uploads");
+
+function saveDataUrlToTemp(rawUrl) {
+  const m = String(rawUrl || "").match(/^data:([a-zA-Z0-9.+/-]+);base64,(.+)$/s);
+  if (!m) return null;
+  const mime = m[1].toLowerCase();
+  const b64 = m[2].replace(/\s+/g, "");
+  const extMap = {
+    "image/jpeg": "jpg",
+    "image/jpg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "image/gif": "gif",
+    "application/pdf": "pdf",
+  };
+  const ext = extMap[mime] || mime.split("/")[1]?.replace(/[^a-z0-9]/g, "") || "bin";
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+  const filePath = path.join(UPLOAD_DIR, `${crypto.randomUUID()}.${ext}`);
+  fs.writeFileSync(filePath, Buffer.from(b64, "base64"), { mode: 0o600 });
+  return filePath;
+}
 
 /**
  * Send an OpenAI-formatted JSON error response.
@@ -93,7 +118,16 @@ export function extractOpenAiContent(content) {
     } else if (type === "image_url" || type === "input_image") {
       const rawUrl = typeof item.image_url === "string" ? item.image_url : item.image_url?.url || "";
       if (rawUrl.startsWith("data:")) {
-        parts.push("[image attachment omitted]");
+        try {
+          const savedPath = saveDataUrlToTemp(rawUrl);
+          if (savedPath) {
+            parts.push(`[Lampiran gambar tersimpan di: ${savedPath} — gunakan tool read_file pada path tersebut untuk melihat isinya]`);
+          } else {
+            parts.push("[image attachment omitted]");
+          }
+        } catch {
+          parts.push("[image attachment omitted]");
+        }
       } else if (rawUrl) {
         parts.push(`[image: ${rawUrl.slice(0, 200)}]`);
       } else {
@@ -213,11 +247,19 @@ function formatModelItem(m, fallbackCreated) {
   };
 }
 
+function modelMatchesPattern(modelId, pattern) {
+  const m = String(modelId || "").trim().toLowerCase().replace(/^(agy-router|agy)\//, "");
+  const p = String(pattern || "").trim().toLowerCase().replace(/^(agy-router|agy)\//, "");
+  if (!p) return false;
+  if (p === "*") return true;
+  if (p.endsWith("*")) return m.startsWith(p.slice(0, -1));
+  return m === p;
+}
+
 function filterModelsForKey(models, keyInfo) {
   const allowed = Array.isArray(keyInfo?.allowedModels) ? keyInfo.allowedModels.filter(Boolean) : [];
   if (!allowed.length) return models;
-  const allowSet = new Set(allowed.map((x) => String(x).trim().toLowerCase()));
-  return models.filter((m) => allowSet.has(String(m.id || "").trim().toLowerCase()));
+  return models.filter((m) => allowed.some((pattern) => modelMatchesPattern(m.id, pattern)));
 }
 
 /**

@@ -111,19 +111,10 @@ export function createStore(dataDir) {
 
   function writeJson(name, data, mode) {
     ensureDir();
-    const resolvedMode = typeof mode === "number"
-      ? mode
-      : (SENSITIVE_FILES.has(name) ? 0o600 : 0o600);
+    const resolvedMode = typeof mode === "number" ? mode : 0o600;
     const payload = JSON.stringify(data, null, 2) + "\n";
     atomicWriteFile(filePath(name), payload, resolvedMode);
     return data;
-  }
-
-  function updateJson(name, fallback, updater, mode) {
-    const current = readJson(name, fallback);
-    const next = updater(current);
-    writeJson(name, next === undefined ? current : next, mode);
-    return next === undefined ? current : next;
   }
 
   return {
@@ -132,7 +123,6 @@ export function createStore(dataDir) {
     filePath,
     readJson,
     writeJson,
-    updateJson,
     readSettings: (fallback = {}) => readJson(STORE_FILES.settings, fallback),
     writeSettings: (data) => writeJson(STORE_FILES.settings, data, 0o600),
     readAccounts: (fallback = { accounts: [] }) => readJson(STORE_FILES.accounts, fallback),

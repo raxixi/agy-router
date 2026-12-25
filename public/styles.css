@@ -1420,7 +1420,7 @@ code, pre, .mono { font-family: var(--font-mono); font-variant-numeric: tabular-
   .page-title { font-size: 18px; }
   .kpi-value { font-size: 21px; }
   .card { padding: 13px; border-radius: 14px; }
-  .account-row, .row-between { flex-wrap: wrap; gap: 8px; }
+  .account-item, .row-between { flex-wrap: wrap; gap: 8px; }
   .filter-bar .input { max-width: none; flex: 1 1 100%; }
   .filter-bar .select { flex: 1 1 44%; min-width: 0; }
   .code-pre {

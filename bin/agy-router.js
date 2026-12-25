@@ -487,7 +487,11 @@ async function cmdTunnel(args) {
   const cfg = effectiveConfig();
   const probeHost = cfg.host === "0.0.0.0" || cfg.host === "::" ? "127.0.0.1" : cfg.host;
   const headers = { "Content-Type": "application/json" };
-  if (cfg.adminKey) headers["x-admin-key"] = cfg.adminKey;
+  let token = cfg.adminKey;
+  if (!token && fs.existsSync(LOCAL_TOKEN_PATH)) {
+    try { token = fs.readFileSync(LOCAL_TOKEN_PATH, "utf8").trim(); } catch {}
+  }
+  if (token) headers["x-admin-key"] = token;
   const base = `http://${probeHost}:${cfg.port}`;
 
   try {
@@ -588,8 +592,8 @@ async function cmdSetup(existingRl = null) {
     }
 
     console.log(`\n${C.bold}3) Akses Publik & Binary${C.reset}`);
-    const pubAns = (await rl.question(`   Public URL opsional ${C.dim}[${cfg.publicUrl || "kosong"}]${C.reset}: `)).trim();
-    const publicUrl = pubAns || cfg.publicUrl;
+    const pubAns = (await rl.question(`   Public URL opsional ('-' untuk hapus) ${C.dim}[${cfg.publicUrl || "kosong"}]${C.reset}: `)).trim();
+    const publicUrl = pubAns === "-" ? "" : (pubAns || cfg.publicUrl);
     const agyBin = (await rl.question(`   Path binary agy ${C.dim}[${cfg.agyBin}]${C.reset}: `)).trim() || cfg.agyBin;
 
     writeEnvMap({
@@ -696,7 +700,33 @@ async function cmdMenu() {
   }
 }
 
-function cmdUpdate() {
+function getPkgVersion() {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, "package.json"), "utf8"));
+    return String(pkg.version || "1.0.0");
+  } catch {
+    return "1.0.0";
+  }
+}
+
+function cmdUpdate(args = []) {
+  const checkOnly = args.includes("--check") || args.includes("check");
+  if (checkOnly) {
+    info(`Mengecek update di ${ROOT_DIR}...`);
+    const f = spawnSync("git", ["-C", ROOT_DIR, "fetch", "--quiet", "origin", "main"], { encoding: "utf8" });
+    if (f.status !== 0) fail((f.stderr || "git fetch gagal.").trim());
+    const cnt = spawnSync("git", ["-C", ROOT_DIR, "rev-list", "--count", "HEAD..origin/main"], { encoding: "utf8" });
+    const behind = cnt.status === 0 ? Number.parseInt(cnt.stdout.trim(), 10) || 0 : 0;
+    if (behind === 0) {
+      ok(`Sudah versi terbaru (v${getPkgVersion()}).`);
+      return;
+    }
+    const log = spawnSync("git", ["-C", ROOT_DIR, "log", "--oneline", "-n", "5", "HEAD..origin/main"], { encoding: "utf8" });
+    warn(`Tersedia ${behind} commit baru:`);
+    if (log.stdout.trim()) console.log(log.stdout.trim());
+    console.log(`\n  Jalankan ${C.cyan}agy-router update${C.reset} untuk menerapkan.\n`);
+    return;
+  }
   info(`Memperbarui repo di ${ROOT_DIR}...`);
   const r = runCmd("git", ["-C", ROOT_DIR, "pull", "--ff-only"]);
   if (r.status !== 0) fail("git pull gagal.");
@@ -719,7 +749,8 @@ Penggunaan:
   ${C.cyan}agy-router logs [-f] [-n 100]${C.reset}          Lihat log service
   ${C.cyan}agy-router tunnel [status|start|stop]${C.reset}  Kontrol Cloudflare Quick Tunnel
   ${C.cyan}agy-router env${C.reset}                         Lihat lokasi file & konfigurasi aktif
-  ${C.cyan}agy-router update${C.reset}                      Pull update terbaru & restart
+  ${C.cyan}agy-router update [--check]${C.reset}            Cek / pull update terbaru & restart
+  ${C.cyan}agy-router version${C.reset}                     Tampilkan versi AGY Router
   ${C.cyan}agy-router help${C.reset}                        Tampilkan bantuan ini
 `);
 }
@@ -772,7 +803,12 @@ async function main() {
       await cmdTunnel(rest);
       break;
     case "update":
-      cmdUpdate();
+      cmdUpdate(rest);
+      break;
+    case "version":
+    case "-v":
+    case "--version":
+      console.log(`agy-router v${getPkgVersion()}`);
       break;
     case "help":
     case "-h":

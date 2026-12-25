@@ -23,20 +23,24 @@ Script otomatis meng-clone repo, membuat `.env` dengan `AGY_ROUTER_ADMIN_KEY` ac
 Setelah `install.sh`, perintah **`agy-router`** langsung tersedia global di terminal:
 
 ```bash
-agy-router setup          # Wizard interaktif (.env, Admin Key, systemd)
-agy-router start          # Jalankan service
-agy-router stop           # Hentikan service
-agy-router restart        # Restart service
-agy-router status         # Cek status, port, health & admin key
-agy-router key            # Tampilkan Admin Key aktif
-agy-router key reset      # Buat Admin Key acak baru & restart otomatis
-agy-router key set <key>  # Set Admin Key kustom (min 8 kar) & restart
-agy-router logs -f        # Pantau log real-time
-agy-router tunnel start   # Nyalakan Cloudflare Quick Tunnel
-agy-router update         # Pull update terbaru & restart
+agy-router                  # Menu interaktif (di terminal)
+agy-router setup            # Wizard interaktif (.env, Admin Key, systemd/daemon)
+agy-router start            # Jalankan service
+agy-router stop             # Hentikan service
+agy-router restart          # Restart service
+agy-router status           # Cek status, port, health & jumlah akun
+agy-router accounts         # Lihat daftar akun terdaftar
+agy-router key              # Tampilkan Admin Key aktif
+agy-router key reset        # Buat Admin Key acak baru & restart otomatis
+agy-router key set <key>    # Set Admin Key kustom (min 8 kar) & restart
+agy-router logs -f          # Pantau log real-time
+agy-router tunnel start     # Nyalakan Cloudflare Quick Tunnel
+agy-router env              # Lihat lokasi file & konfigurasi aktif
+agy-router update [--check] # Cek atau pull update terbaru & restart
+agy-router version          # Tampilkan versi AGY Router
 ```
 
-> **Catatan Admin Key:** `src/config.js` sekarang otomatis memuat `.env`, sehingga baik `npm start`, `agy-router start`, maupun `systemd` selalu memakai `AGY_ROUTER_ADMIN_KEY` yang sama.
+> **Catatan Termux / Admin Key:** `install.sh` otomatis membuat symlink ke `$PREFIX/bin/agy-router` di Termux (atau `/usr/local/bin/agy-router` di Linux). `src/config.js` otomatis memuat `.env`, sehingga `npm start`, `agy-router start`, maupun `systemd` selalu memakai `AGY_ROUTER_ADMIN_KEY` yang sama.
 
 ### 3. Manual `.env` (Opsional)
 ```bash

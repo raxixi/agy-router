@@ -2,6 +2,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import {
@@ -57,6 +58,97 @@ const SECURITY_HEADERS = {
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "no-referrer"
 };
+
+const MAX_INFERENCE_BODY_BYTES = (() => {
+  const mb = Number.parseInt(String(process.env.AGY_ROUTER_MAX_BODY_MB || "32"), 10);
+  const clamped = Number.isFinite(mb) ? Math.max(1, Math.min(128, mb)) : 32;
+  return clamped * 1024 * 1024;
+})();
+
+function safeDecodeUri(raw) {
+  try {
+    return { ok: true, value: decodeURIComponent(raw) };
+  } catch {
+    return { ok: false, value: "" };
+  }
+}
+
+function runGit(args, timeout = 15000) {
+  return spawnSync("git", ["-C", PROJECT_ROOT, ...args], {
+    encoding: "utf8",
+    timeout,
+  });
+}
+
+function checkRouterUpdate() {
+  const headRes = runGit(["rev-parse", "--short", "HEAD"]);
+  const currentCommit = headRes.status === 0 ? headRes.stdout.trim() : "";
+  const dirtyRes = runGit(["status", "--porcelain"]);
+  const dirty = dirtyRes.status === 0 && dirtyRes.stdout.trim().length > 0;
+  const fetchRes = runGit(["fetch", "--quiet", "origin", "main"], 20000);
+  if (fetchRes.status !== 0) {
+    return {
+      ok: false,
+      currentVersion: ROUTER_VERSION,
+      currentCommit,
+      dirty,
+      behind: 0,
+      hasUpdate: false,
+      error: (fetchRes.stderr || fetchRes.error?.message || "Gagal mengecek update dari GitHub.").trim(),
+    };
+  }
+  const countRes = runGit(["rev-list", "--count", "HEAD..origin/main"]);
+  const behind = countRes.status === 0 ? Number.parseInt(countRes.stdout.trim(), 10) || 0 : 0;
+  const logRes = behind > 0 ? runGit(["log", "--oneline", "-n", "5", "HEAD..origin/main"]) : { status: 0, stdout: "" };
+  const commits = logRes.status === 0 ? logRes.stdout.trim().split(/\r?\n/).filter(Boolean) : [];
+  const latestRes = runGit(["rev-parse", "--short", "origin/main"]);
+  const latestCommit = latestRes.status === 0 ? latestRes.stdout.trim() : "";
+  return {
+    ok: true,
+    currentVersion: ROUTER_VERSION,
+    currentCommit,
+    latestCommit,
+    dirty,
+    behind,
+    hasUpdate: behind > 0,
+    commits,
+  };
+}
+
+function applyRouterUpdate() {
+  const before = checkRouterUpdate();
+  if (!before.ok) return { ...before, updated: false };
+  if (before.dirty) {
+    return {
+      ...before,
+      ok: false,
+      updated: false,
+      error: "Working tree memiliki perubahan lokal yang belum di-commit. Commit atau stash dulu sebelum update.",
+    };
+  }
+  if (!before.hasUpdate) {
+    return { ...before, updated: false, message: "Sudah versi terbaru." };
+  }
+  const pullRes = runGit(["pull", "--ff-only", "origin", "main"], 30000);
+  if (pullRes.status !== 0) {
+    return {
+      ok: false,
+      updated: false,
+      currentVersion: ROUTER_VERSION,
+      error: (pullRes.stderr || pullRes.stdout || "git pull --ff-only gagal.").trim(),
+    };
+  }
+  const afterCommit = runGit(["rev-parse", "--short", "HEAD"]).stdout.trim();
+  return {
+    ok: true,
+    updated: true,
+    restarting: true,
+    currentVersion: ROUTER_VERSION,
+    previousCommit: before.currentCommit,
+    currentCommit: afterCommit,
+    commits: before.commits,
+  };
+}
 
 const SID_COOKIE_NAME = "agyr_admin_sid";
 const SID_MAX_AGE_SEC = 7 * 24 * 3600;
@@ -797,7 +889,7 @@ export function createRouterServer(customConfig = null, customDeps = null) {
       }
 
       if (pathname === "/v1/chat/completions" && method === "POST") {
-        const parsed = await readJsonBodyStrict(req, 4 * 1024 * 1024);
+        const parsed = await readJsonBodyStrict(req, MAX_INFERENCE_BODY_BYTES);
         if (!parsed.ok) return sendOpenAiError(res, parsed.status, parsed.error);
         const effectiveModel = String(parsed.value?.model || core.getDefaultModel() || "").trim();
         const keyCheck = core.verifyKey(rawKey, effectiveModel);
@@ -818,7 +910,7 @@ export function createRouterServer(customConfig = null, customDeps = null) {
       }
 
       if (pathname === "/v1/messages" && method === "POST") {
-        const parsed = await readJsonBodyStrict(req, 4 * 1024 * 1024);
+        const parsed = await readJsonBodyStrict(req, MAX_INFERENCE_BODY_BYTES);
         if (!parsed.ok) return sendAnthropicError(res, parsed.status, parsed.error);
         const effectiveModel = String(parsed.value?.model || core.getDefaultModel() || "").trim();
         const keyCheck = core.verifyKey(rawKey, effectiveModel);
@@ -966,7 +1058,9 @@ export function createRouterServer(customConfig = null, customDeps = null) {
 
         const keyMatch = pathname.match(/^\/api\/keys\/([^/]+)$/);
         if (keyMatch) {
-          const keyId = decodeURIComponent(keyMatch[1]);
+          const decoded = safeDecodeUri(keyMatch[1]);
+          if (!decoded.ok) return sendJson(res, 400, { ok: false, error: "Invalid key ID encoding." });
+          const keyId = decoded.value;
           if (method === "PATCH") {
             const parsed = await readJsonBodyStrict(req, 128 * 1024);
             if (!parsed.ok) return sendJson(res, parsed.status, { ok: false, error: parsed.error });
@@ -989,33 +1083,39 @@ export function createRouterServer(customConfig = null, customDeps = null) {
 
         const accLoginStartMatch = pathname.match(/^\/api\/accounts\/([^/]+)\/login\/start$/);
         if (accLoginStartMatch && method === "POST") {
-          const accountId = decodeURIComponent(accLoginStartMatch[1]);
-          return sendJson(res, 200, await core.startAccountLogin(accountId));
+          const decoded = safeDecodeUri(accLoginStartMatch[1]);
+          if (!decoded.ok) return sendJson(res, 400, { ok: false, error: "Invalid account ID encoding." });
+          return sendJson(res, 200, await core.startAccountLogin(decoded.value));
         }
 
         const accLoginCompleteMatch = pathname.match(/^\/api\/accounts\/([^/]+)\/login\/complete$/);
         if (accLoginCompleteMatch && method === "POST") {
-          const accountId = decodeURIComponent(accLoginCompleteMatch[1]);
+          const decoded = safeDecodeUri(accLoginCompleteMatch[1]);
+          if (!decoded.ok) return sendJson(res, 400, { ok: false, error: "Invalid account ID encoding." });
           const parsed = await readJsonBodyStrict(req, 64 * 1024);
           if (!parsed.ok) return sendJson(res, parsed.status, { ok: false, error: parsed.error });
-          return sendJson(res, 200, await core.completeAccountLogin(accountId, parsed.value?.code || parsed.value?.url || ""));
+          return sendJson(res, 200, await core.completeAccountLogin(decoded.value, parsed.value?.code || parsed.value?.url || ""));
         }
 
         const accLoginCancelMatch = pathname.match(/^\/api\/accounts\/([^/]+)\/login\/cancel$/);
         if (accLoginCancelMatch && method === "POST") {
-          const accountId = decodeURIComponent(accLoginCancelMatch[1]);
-          return sendJson(res, 200, await core.cancelAccountLogin(accountId));
+          const decoded = safeDecodeUri(accLoginCancelMatch[1]);
+          if (!decoded.ok) return sendJson(res, 400, { ok: false, error: "Invalid account ID encoding." });
+          return sendJson(res, 200, await core.cancelAccountLogin(decoded.value));
         }
 
         const accTestMatch = pathname.match(/^\/api\/accounts\/([^/]+)\/test$/);
         if (accTestMatch && method === "POST") {
-          const accountId = decodeURIComponent(accTestMatch[1]);
-          return sendJson(res, 200, await core.testAccount(accountId));
+          const decoded = safeDecodeUri(accTestMatch[1]);
+          if (!decoded.ok) return sendJson(res, 400, { ok: false, error: "Invalid account ID encoding." });
+          return sendJson(res, 200, await core.testAccount(decoded.value));
         }
 
         const accMatch = pathname.match(/^\/api\/accounts\/([^/]+)$/);
         if (accMatch) {
-          const accountId = decodeURIComponent(accMatch[1]);
+          const decoded = safeDecodeUri(accMatch[1]);
+          if (!decoded.ok) return sendJson(res, 400, { ok: false, error: "Invalid account ID encoding." });
+          const accountId = decoded.value;
           if (method === "PATCH") {
             const parsed = await readJsonBodyStrict(req, 128 * 1024);
             if (!parsed.ok) return sendJson(res, parsed.status, { ok: false, error: parsed.error });
@@ -1052,6 +1152,22 @@ export function createRouterServer(customConfig = null, customDeps = null) {
 
         if (pathname === "/api/tunnel/stop" && method === "POST") {
           return sendJson(res, 200, quickTunnel.stop());
+        }
+
+        if (pathname === "/api/update" && method === "GET") {
+          return sendJson(res, 200, checkRouterUpdate());
+        }
+
+        if (pathname === "/api/update" && method === "POST") {
+          const result = applyRouterUpdate();
+          sendJson(res, result.ok ? 200 : 400, result);
+          if (result.updated) {
+            setTimeout(() => {
+              try { quickTunnel.stop(); } catch {}
+              process.exit(0);
+            }, 600);
+          }
+          return;
         }
 
         if (pathname === "/api/snippets" && method === "GET") {

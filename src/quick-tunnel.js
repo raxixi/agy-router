@@ -1,12 +1,24 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import path from "node:path";
 
 const TRY_CF_RE = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/i;
 const CANDIDATE_BINS = [
+  process.env.PREFIX ? path.join(process.env.PREFIX, "bin", "cloudflared") : "",
   "/usr/local/bin/cloudflared",
+  "/opt/homebrew/bin/cloudflared",
   "/usr/bin/cloudflared",
-  "cloudflared",
-];
+  process.platform === "win32" ? "cloudflared.exe" : "cloudflared",
+].filter(Boolean);
+
+function safeTunnelEnv() {
+  const keep = ["PATH", "HOME", "USER", "TMPDIR", "TEMP", "TMP", "SYSTEMROOT", "PREFIX", "LANG"];
+  const env = {};
+  for (const k of keep) {
+    if (process.env[k]) env[k] = process.env[k];
+  }
+  return env;
+}
 
 function findCloudflaredBin() {
   for (const bin of CANDIDATE_BINS) {
@@ -68,16 +80,17 @@ export function createQuickTunnelManager({ port, host = "127.0.0.1", bin = "" } 
     }
     if (starting) {
       return new Promise((resolve) => {
-        const wait = setInterval(() => {
-          if (!starting) {
-            clearInterval(wait);
-            resolve(getStatus());
-          }
-        }, 200);
-        setTimeout(() => {
+        const fallbackTimer = setTimeout(() => {
           clearInterval(wait);
           resolve(getStatus());
         }, Math.max(2000, timeoutMs));
+        const wait = setInterval(() => {
+          if (!starting) {
+            clearInterval(wait);
+            clearTimeout(fallbackTimer);
+            resolve(getStatus());
+          }
+        }, 200);
       });
     }
     if (!binary) {
@@ -105,7 +118,7 @@ export function createQuickTunnelManager({ port, host = "127.0.0.1", bin = "" } 
         proc = spawn(
           binary,
           ["tunnel", "--no-autoupdate", "--url", targetUrl],
-          { stdio: ["ignore", "pipe", "pipe"] },
+          { stdio: ["ignore", "pipe", "pipe"], env: safeTunnelEnv() },
         );
       } catch (err) {
         error = `Gagal menjalankan cloudflared: ${err.message}`;
@@ -118,6 +131,10 @@ export function createQuickTunnelManager({ port, host = "127.0.0.1", bin = "" } 
       const timer = setTimeout(() => {
         if (!url) {
           error = "Timeout menunggu URL trycloudflare.com.";
+          if (child === proc && !proc.killed) {
+            try { proc.kill("SIGTERM"); } catch {}
+            child = null;
+          }
         }
         done();
       }, timeoutMs);

@@ -56,7 +56,6 @@ export const DENY_ALL_TOOLS = Object.freeze([
   "notebook_execution", "notebook_execution(*)",
   "open_browser_url", "open_browser_url(*)",
   "read_browser_page", "read_browser_page(*)",
-  "read_file", "read_file(*)",
   "read_resource", "read_resource(*)",
   "read_url_content", "read_url_content(*)",
   "replace_file_content", "replace_file_content(*)",
@@ -64,11 +63,9 @@ export const DENY_ALL_TOOLS = Object.freeze([
   "run_workflow", "run_workflow(*)",
   "schedule", "schedule(*)",
   "search_marketplace", "search_marketplace(*)",
-  "search_web", "search_web(*)",
   "sed_file", "sed_file(*)",
   "send_command_input", "send_command_input(*)",
   "send_message", "send_message(*)",
-  "view_file", "view_file(*)",
   "wait", "wait(*)",
   "wait_5_seconds", "wait_5_seconds(*)",
   "write_file", "write_file(*)",
@@ -520,6 +517,7 @@ export function execAgyCommand({
       killTimer = setTimeout(() => {
         try { child.kill("SIGKILL"); } catch {}
       }, 2000);
+      if (typeof killTimer.unref === "function") killTimer.unref();
     };
 
     const onAbort = () => {
@@ -749,6 +747,7 @@ export function runAgyPrint({
       killTimer = setTimeout(() => {
         try { child.kill("SIGKILL"); } catch {}
       }, 2000);
+      if (typeof killTimer.unref === "function") killTimer.unref();
     };
 
     const onAbort = () => {
@@ -772,7 +771,9 @@ export function runAgyPrint({
       try {
         ev = JSON.parse(line);
       } catch {
-        plainStdout += (plainStdout ? "\n" : "") + line;
+        if (plainStdout.length < 2 * 1024 * 1024) {
+          plainStdout += (plainStdout ? "\n" : "") + line;
+        }
         return;
       }
       if (!ev || typeof ev !== "object") return;
@@ -791,7 +792,7 @@ export function runAgyPrint({
         }
         if (su.step_type === "agent_response" && typeof su.text_delta === "string" && su.text_delta) {
           syncTranscriptThinking(false);
-          streamText += su.text_delta;
+          if (streamText.length < 4 * 1024 * 1024) streamText += su.text_delta;
           emit({ type: "delta", text: su.text_delta });
         } else if (
           su.step_type === "thinking"
@@ -800,7 +801,7 @@ export function runAgyPrint({
         ) {
           const td = su.thinking_delta || su.thought_delta || su.text_delta || "";
           if (td) {
-            streamThinking += td;
+            if (streamThinking.length < 2 * 1024 * 1024) streamThinking += td;
             emittedThinking += td;
             emit({ type: "thinking", text: td });
           }
@@ -827,7 +828,9 @@ export function runAgyPrint({
     };
 
     child.stdout.on("data", (chunk) => {
-      lineBuf += chunk.toString("utf8");
+      if (lineBuf.length < 8 * 1024 * 1024) {
+        lineBuf += chunk.toString("utf8");
+      }
       const lines = lineBuf.split(/\r?\n/);
       lineBuf = lines.pop() ?? "";
       for (const l of lines) handleLine(l);

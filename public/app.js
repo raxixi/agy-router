@@ -420,7 +420,9 @@ async function loadOverview() {
       state.auth = Object.assign({}, state.auth, d.auth);
       showAppShell();
     }
-    $("sb-version").textContent = d.version ? `v${d.version}` : "v1.0";
+    const verLabel = d.version ? `v${d.version}` : "v1.0";
+    $("sb-version").textContent = verLabel;
+    if ($("mob-version")) $("mob-version").textContent = verLabel;
     $("sb-agy-version").textContent = d.agyVersion ? `agy ${d.agyVersion}` : "agy CLI";
     $("ov-strategy-badge").textContent = `Strategi: ${d.routingStrategy || "-"}`;
     $("ov-agy-badge").textContent = `agy ${d.agyVersion || "-"}`;
@@ -1745,6 +1747,8 @@ function bindEvents() {
         applyTheme(state.theme === "charcoal" ? "light" : "charcoal");
       } else if (act === "refresh-current") {
         loadTabData(state.tab);
+      } else if (act === "check-update") {
+        checkRouterUpdate();
       } else if (act === "refresh-overview") {
         loadOverview();
       } else if (act === "refresh-all-quotas") {
@@ -1802,6 +1806,53 @@ function bindEvents() {
       closeModal(e.target.id);
     }
   });
+
+async function checkRouterUpdate() {
+  const sbBtn = $("sb-update-btn");
+  if (sbBtn) sbBtn.textContent = "Mengecek...";
+  try {
+    const res = await apiFetch("/api/update");
+    if (!res.ok) {
+      toast(res.error || "Gagal mengecek update.", "err");
+      if (sbBtn) sbBtn.textContent = "Cek Update";
+      return;
+    }
+    if (!res.hasUpdate) {
+      if (sbBtn) {
+        sbBtn.textContent = "Terbaru";
+        sbBtn.className = "badge badge-ok mono";
+      }
+      toast(`Sudah versi terbaru (${res.currentCommit || res.currentVersion}).`, "ok");
+      return;
+    }
+    if (sbBtn) {
+      sbBtn.textContent = `Update (${res.behind})`;
+      sbBtn.className = "badge badge-warn mono";
+    }
+    const summary = Array.isArray(res.commits) && res.commits.length
+      ? `\n\nPerubahan:\n${res.commits.slice(0, 5).join("\n")}`
+      : "";
+    const proceed = await confirmDialog({
+      title: `Update Tersedia (${res.behind} commit)`,
+      message: `Commit saat ini: ${res.currentCommit || "-"} → Terbaru: ${res.latestCommit || "-"}${summary}\n\nPull & restart AGY Router sekarang?`,
+      okLabel: "Update Sekarang",
+      danger: false,
+    });
+    if (!proceed) return;
+    if (sbBtn) sbBtn.textContent = "Updating...";
+    const apply = await apiFetch("/api/update", { method: "POST" });
+    if (!apply.ok) {
+      toast(apply.error || "Update gagal.", "err");
+      if (sbBtn) sbBtn.textContent = `Update (${res.behind})`;
+      return;
+    }
+    toast(`Update berhasil (${apply.currentCommit || ""}). Merestart server...`, "ok");
+    setTimeout(() => window.location.reload(), 2500);
+  } catch (err) {
+    toast(err?.message || "Gagal mengecek update.", "err");
+    if (sbBtn) sbBtn.textContent = "Cek Update";
+  }
+}
 
   $("mc-ok-btn")?.addEventListener("click", () => {
     const r = state.confirmResolver;
