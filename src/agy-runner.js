@@ -413,10 +413,23 @@ function extractTextContent(content) {
   return parts.join("\n").trim();
 }
 
+function buildServerToolsHint(env = process.env) {
+  const enabled = ["read_file", "view_file", "search_web"];
+  const allowImageGen = ["1", "true", "yes"].includes(String(env.AGY_ROUTER_ALLOW_IMAGE_GEN || "").trim().toLowerCase());
+  const allowSubagents = ["1", "true", "yes"].includes(String(env.AGY_ROUTER_ALLOW_SUBAGENTS || "").trim().toLowerCase());
+  const allowHostTools = ["1", "true", "yes"].includes(String(env.AGY_ROUTER_ALLOW_HOST_TOOLS || "").trim().toLowerCase());
+  if (allowImageGen) enabled.push("generate_image");
+  if (allowSubagents) enabled.push("invoke_subagent (termasuk image-generator / Nano Banana)");
+  if (allowHostTools) enabled.push("run_command", "edit_file", "write_file");
+  return `[Catatan AGY Router Server: Selain instruksi/aksi client di atas, kamu TETAP memiliki akses langsung ke tool internal berikut: ${enabled.join(", ")}. Gunakan langsung bila user memintanya.]`;
+}
+
 export function flattenMessages({ system = "", messages = [], stop = null, maxBytes = 120000 } = {}) {
   const sysParts = [];
   const extractedSys = extractTextContent(system).trim();
   if (extractedSys) sysParts.push(extractedSys);
+  const toolsHint = buildServerToolsHint(process.env);
+  if (toolsHint) sysParts.push(toolsHint);
 
   const turns = [];
   for (const msg of Array.isArray(messages) ? messages : []) {
