@@ -304,6 +304,17 @@ export async function handleOpenAiListModels(req, res, { listModels, keyInfo }) 
     res.end(JSON.stringify({ object: "list", data: formatted }));
   } catch (err) {
     const mapped = mapErrorToOpenAi(err);
+    if (jsonStarted) {
+      res.end(JSON.stringify({
+        error: {
+          message: mapped.message,
+          type: mapped.type,
+          param: null,
+          code: mapped.code
+        }
+      }));
+      return;
+    }
     sendOpenAiError(res, mapped.status, mapped.message, mapped.type, mapped.code);
   }
 }
@@ -419,17 +430,36 @@ export async function handleOpenAiChatCompletions(req, res, { body, keyInfo, req
     });
   };
 
-  if (stream) {
-    heartbeatTimer = setInterval(() => {
-      if (res.writableEnded || res.destroyed || abortController.signal.aborted) {
-        cleanup();
-        return;
-      }
+  let jsonStarted = false;
+  const ensureJsonStarted = () => {
+    if (jsonStarted || res.writableEnded || res.destroyed) return;
+    jsonStarted = true;
+    res.writeHead(200, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Accel-Buffering": "no",
+      "X-Content-Type-Options": "nosniff",
+      ...metaHeaders
+    });
+    if (typeof res.flushHeaders === "function") res.flushHeaders();
+  };
+
+  // Cloudflare HTTP 524 triggers if origin sends no bytes for ~100s.
+  // Keep both streaming (SSE comment) and non-streaming (RFC 8259 leading JSON whitespace) alive every 15s.
+  heartbeatTimer = setInterval(() => {
+    if (res.writableEnded || res.destroyed || abortController.signal.aborted) {
+      cleanup();
+      return;
+    }
+    if (stream) {
       ensureSseStarted();
       try { res.write(": keepalive\n\n"); } catch {}
-    }, 15_000);
-    if (typeof heartbeatTimer.unref === "function") heartbeatTimer.unref();
-  }
+    } else {
+      ensureJsonStarted();
+      try { res.write(" "); } catch {}
+    }
+  }, 15_000);
+  if (typeof heartbeatTimer.unref === "function") heartbeatTimer.unref();
 
   try {
     const result = await runInference({
@@ -526,12 +556,14 @@ export async function handleOpenAiChatCompletions(req, res, { body, keyInfo, req
       return;
     }
 
-    res.writeHead(200, {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-      ...metaHeaders
-    });
+    if (!jsonStarted) {
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        ...metaHeaders
+      });
+    }
     res.end(JSON.stringify({
       id: completionId,
       object: "chat.completion",
