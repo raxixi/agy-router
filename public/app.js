@@ -361,6 +361,7 @@ function setSidebarStatus(level, text) {
 
 /* ---------- Navigation ---------- */
 function switchTab(tab, opts = {}) {
+  if (tab === "quota") tab = "accounts";
   if (!TAB_TITLES[tab]) tab = "overview";
   state.tab = tab;
   document.querySelectorAll("[data-panel]").forEach((p) => {
@@ -380,10 +381,10 @@ function switchTab(tab, opts = {}) {
 
 async function loadTabData(tab) {
   if (tab === "overview") return loadOverview();
-  if (tab === "quota") return loadQuotas(false);
+  if (tab === "quota") return loadTabData("accounts");
   if (tab === "stats") return Promise.all([loadStats(), loadLogs(), ensureMetaLists()]);
   if (tab === "keys") return Promise.all([loadKeys(), loadSnippets(), ensureMetaLists()]);
-  if (tab === "accounts") return Promise.all([loadAccounts(), loadSettings()]);
+  if (tab === "accounts") return Promise.all([loadAccounts(), loadQuotas(false), loadSettings()]);
 }
 
 async function ensureMetaLists() {
@@ -678,20 +679,24 @@ function renderQuotas(d) {
   const enabledAccounts = accounts.filter((a) => a.enabled !== false);
   const disabledAccounts = accounts.filter((a) => a.enabled === false);
 
-  $("quota-updated-at").textContent = d.updatedAt ? `Cache: ${fmtDateTime(d.updatedAt)}` : "Belum dicek";
-  $("q-sum-total").textContent = fmtNum(sum.enabledAccounts ?? enabledAccounts.length);
-  $("q-sum-data").textContent = `${fmtNum(sum.accountsWithData ?? 0)} aktif tercek · ${fmtNum(sum.disabledAccounts ?? disabledAccounts.length)} nonaktif`;
+  if ($("quota-updated-at")) $("quota-updated-at").textContent = d.updatedAt ? `Cache: ${fmtDateTime(d.updatedAt)}` : "Belum dicek";
+  if ($("q-sum-total")) $("q-sum-total").textContent = fmtNum(sum.enabledAccounts ?? enabledAccounts.length);
+  if ($("q-sum-data")) $("q-sum-data").textContent = `${fmtNum(sum.accountsWithData ?? 0)} aktif tercek · ${fmtNum(sum.disabledAccounts ?? disabledAccounts.length)} nonaktif`;
 
   const avg = sum.avgPercent;
   const avgEl = $("q-sum-avg");
-  avgEl.textContent = Number.isFinite(Number(avg)) ? fmtPct(avg) : "-";
-  avgEl.className = `kpi-value ${healthClass(avg) === "neutral" ? "" : healthClass(avg)}`;
-  $("q-sum-min").textContent = `Terendah: ${Number.isFinite(Number(sum.minPercent)) ? fmtPct(sum.minPercent) : "-"}`;
-  $("q-sum-healthy").textContent = fmtNum(sum.healthyCount ?? 0);
+  if (avgEl) {
+    avgEl.textContent = Number.isFinite(Number(avg)) ? fmtPct(avg) : "-";
+    avgEl.className = `kpi-value ${healthClass(avg) === "neutral" ? "" : healthClass(avg)}`;
+  }
+  if ($("q-sum-min")) $("q-sum-min").textContent = `Terendah: ${Number.isFinite(Number(sum.minPercent)) ? fmtPct(sum.minPercent) : "-"}`;
+  if ($("q-sum-healthy")) $("q-sum-healthy").textContent = fmtNum(sum.healthyCount ?? 0);
   const lowTotal = Number(sum.warnCount || 0) + Number(sum.criticalCount || 0);
   const lowEl = $("q-sum-low");
-  lowEl.textContent = fmtNum(lowTotal);
-  lowEl.className = `kpi-value ${Number(sum.criticalCount || 0) > 0 ? "err" : lowTotal > 0 ? "warn" : ""}`;
+  if (lowEl) {
+    lowEl.textContent = fmtNum(lowTotal);
+    lowEl.className = `kpi-value ${Number(sum.criticalCount || 0) > 0 ? "err" : lowTotal > 0 ? "warn" : ""}`;
+  }
 
   const nbQ = $("nav-quota-badge");
   if (nbQ) {
@@ -1258,7 +1263,7 @@ function renderAccounts() {
     return;
   }
   const loggedInCount = state.accounts.filter((a) => a.enabled !== false && a.loggedIn !== false).length;
-  $("accounts-count-sub").textContent = `${state.accounts.length} profil (${loggedInCount} aktif) · mode 1 akun aktif.`;
+  if ($("accounts-count-sub")) $("accounts-count-sub").textContent = `${state.accounts.length} profil (${loggedInCount} aktif) · mode 1 akun aktif.`;
   const idleBadge = $("strategy-idle-badge");
   if (idleBadge) idleBadge.classList.toggle("hidden", loggedInCount > 1);
 

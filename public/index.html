@@ -186,11 +186,6 @@
           <svg class="ico"><use href="#i-grid"/></svg>
           <span>Ringkasan</span>
         </button>
-        <button type="button" class="nav-item" data-tab="quota">
-          <svg class="ico"><use href="#i-gauge"/></svg>
-          <span>Kuota</span>
-          <span id="nav-quota-badge" class="nav-badge mono hidden">-</span>
-        </button>
         <button type="button" class="nav-item" data-tab="stats">
           <svg class="ico"><use href="#i-bar-chart"/></svg>
           <span>Statistik</span>
@@ -203,7 +198,7 @@
         </button>
         <button type="button" class="nav-item" data-tab="accounts">
           <svg class="ico"><use href="#i-users"/></svg>
-          <span>Akun &amp; Routing</span>
+          <span>Akun &amp; Kuota</span>
           <span id="nav-acct-badge" class="nav-badge mono hidden">0</span>
         </button>
       </nav>
@@ -364,50 +359,6 @@
             <div id="ov-recent-activity" class="activity-list">
               <div class="empty-state">Belum ada aktivitas.</div>
             </div>
-          </div>
-        </section>
-
-        <!-- TAB 2: Kuota (Quota) -->
-        <section id="tab-quota" class="stack hidden" data-panel="quota">
-          <div class="page-header">
-            <div>
-              <h1 class="page-title">Kuota Akun</h1>
-              <p class="page-sub">Menampilkan cache tanpa memuat semua akun otomatis. Akun nonaktif selalu dilewati.</p>
-            </div>
-            <div class="page-actions">
-              <span id="quota-updated-at" class="text-sub mono">Diperbarui: -</span>
-              <button type="button" id="btn-refresh-all-quotas" class="btn btn-pri btn-sm" data-action="refresh-all-quotas">
-                <svg class="ico ico-sm"><use href="#i-refresh"/></svg>
-                <span>Refresh Aktif</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="grid-4" id="quota-summary-grid">
-            <div class="kpi-card">
-              <span class="kpi-label">Total Akun</span>
-              <div id="q-sum-total" class="kpi-value">0</div>
-              <span id="q-sum-data" class="kpi-foot">0 terbaca</span>
-            </div>
-            <div class="kpi-card">
-              <span class="kpi-label">Rata-rata Sisa</span>
-              <div id="q-sum-avg" class="kpi-value ok">-</div>
-              <span id="q-sum-min" class="kpi-foot">Terendah: -</span>
-            </div>
-            <div class="kpi-card">
-              <span class="kpi-label">Sehat (&gt;50%)</span>
-              <div id="q-sum-healthy" class="kpi-value ok">0</div>
-              <span class="kpi-foot">Siap</span>
-            </div>
-            <div class="kpi-card">
-              <span class="kpi-label">Rendah / Kritis</span>
-              <div id="q-sum-low" class="kpi-value warn">0</div>
-              <span class="kpi-foot">Perlu dipantau / failover</span>
-            </div>
-          </div>
-
-          <div id="quota-accounts-list" class="stack">
-            <div class="card empty-state">Memuat data kuota akun...</div>
           </div>
         </section>
 
@@ -622,30 +573,35 @@
           </details>
         </section>
 
-        <!-- TAB 5: Akun & Routing -->
+        <!-- TAB: Akun & Kuota -->
         <section id="tab-accounts" class="stack hidden" data-panel="accounts">
           <div class="page-header">
             <div>
-              <h1 class="page-title">Akun &amp; Routing</h1>
-              <p class="page-sub">Kelola pool profil <span class="mono">agy</span> CLI, strategi pemilihan akun, dan pengaturan failover.</p>
+              <h1 class="page-title">Akun &amp; Kuota</h1>
             </div>
             <div class="page-actions">
+              <span id="quota-updated-at" class="text-sub mono">-</span>
+              <button type="button" id="btn-refresh-all-quotas" class="btn btn-tonal btn-sm" data-action="refresh-all-quotas">
+                <svg class="ico ico-sm"><use href="#i-refresh"/></svg>
+                <span>Cek Kuota</span>
+              </button>
               <button type="button" class="btn btn-pri btn-sm" data-action="open-add-account">
                 <svg class="ico ico-sm"><use href="#i-plus"/></svg>
-                <span>Tambah Akun</span>
+                <span>Tambah</span>
               </button>
             </div>
           </div>
 
+          <div id="quota-accounts-list" class="stack-sm">
+            <div class="card empty-state">Memuat kuota...</div>
+          </div>
+
           <div class="card stack-sm">
             <div class="card-head" style="margin-bottom:2px">
-              <div>
-                <h2 class="card-title"><svg class="ico ico-sm"><use href="#i-users"/></svg>Pool Akun CLI</h2>
-                <p id="accounts-count-sub" class="card-sub">Mode 1 akun aktif — nyalakan 1 akun maka yang lain otomatis mati.</p>
-              </div>
+              <h2 class="card-title"><svg class="ico ico-sm"><use href="#i-users"/></svg>Pool Akun</h2>
               <button type="button" class="btn btn-tonal btn-xs" data-action="refresh-accounts">
                 <svg class="ico ico-sm"><use href="#i-refresh"/></svg>
-                <span>Muat Ulang</span>
+                <span>Segarkan</span>
               </button>
             </div>
             <div id="accounts-list" class="stack-sm">
@@ -759,10 +715,6 @@
       <button type="button" class="bottom-nav-item active" data-tab="overview">
         <svg class="ico"><use href="#i-grid"/></svg>
         <span>Ringkasan</span>
-      </button>
-      <button type="button" class="bottom-nav-item" data-tab="quota">
-        <svg class="ico"><use href="#i-gauge"/></svg>
-        <span>Kuota</span>
       </button>
       <button type="button" class="bottom-nav-item" data-tab="stats">
         <svg class="ico"><use href="#i-bar-chart"/></svg>
@@ -995,6 +947,6 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script src="/app.js?v=6"></script>
+  <script src="/app.js?v=7"></script>
 </body>
 </html>
