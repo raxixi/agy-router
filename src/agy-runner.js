@@ -647,15 +647,17 @@ export function runAgyPrint({
     const startMs = Date.now();
     let safeModel;
     let finalPrompt;
+    let tempPromptFile = "";
+    const hardMaxPromptBytes = Math.max(maxPromptBytes, 4 * 1024 * 1024);
     try {
       safeModel = sanitizeModelId(model);
       finalPrompt = Array.isArray(messages) && messages.length > 0
-        ? flattenMessages({ system, messages, stop, maxBytes: maxPromptBytes })
+        ? flattenMessages({ system, messages, stop, maxBytes: hardMaxPromptBytes })
         : flattenMessages({
             system,
             messages: [{ role: "user", content: String(prompt || "") }],
             stop,
-            maxBytes: maxPromptBytes,
+            maxBytes: hardMaxPromptBytes,
           });
     } catch (err) {
       resolve({
@@ -698,6 +700,47 @@ export function runAgyPrint({
     if (timeoutMs > 0) {
       const sec = Math.max(5, Math.ceil(timeoutMs / 1000));
       args.push("--print-timeout", `${sec}s`);
+    }
+    const promptBytes = Buffer.byteLength(finalPrompt, "utf8");
+    if (promptBytes > maxPromptBytes) {
+      try {
+        const fname = `prompt-${Date.now()}-${Math.random().toString(36).slice(2, 10)}.txt`;
+        tempPromptFile = path.join(uploadDir, fname);
+        fs.writeFileSync(tempPromptFile, finalPrompt, { encoding: "utf8", mode: 0o600 });
+        finalPrompt = [
+          "The full conversation / document context exceeds the CLI argument length limit, so it has been saved to a temporary UTF-8 text file:",
+          tempPromptFile,
+          "",
+          `Size: ${promptBytes} bytes.`,
+          "Use read_file on that file to read the relevant content (read from the end/latest sections first if it is a long conversation, using StartLine/EndLine or ByteOffset as needed), and respond directly and accurately to the latest User request inside it. Do not modify files or execute commands."
+        ].join("\n");
+      } catch (writeErr) {
+        if (tempPromptFile) {
+          try { fs.unlinkSync(tempPromptFile); } catch {}
+          tempPromptFile = "";
+        }
+        resolve({
+          ok: false,
+          text: "",
+          thinking: "",
+          usage: null,
+          conversationId: "",
+          model: safeModel,
+          durationMs: 0,
+          aborted: false,
+          timedOut: false,
+          error: `Prompt too large (${promptBytes} bytes) and failed to offload: ${writeErr.message}`,
+          errorInfo: {
+            code: "prompt_too_large",
+            status: 400,
+            retryable: false,
+            isQuota: false,
+            isAuth: false,
+            message: `Prompt too large (${promptBytes} bytes) and failed to offload: ${writeErr.message}`,
+          },
+        });
+        return;
+      }
     }
     args.push("-p", finalPrompt);
 
@@ -766,6 +809,9 @@ export function runAgyPrint({
       if (killTimer) { clearTimeout(killTimer); killTimer = null; }
       if (thinkPollTimer) { clearInterval(thinkPollTimer); thinkPollTimer = null; }
       if (signal && onAbort) signal.removeEventListener("abort", onAbort);
+      if (tempPromptFile) {
+        try { fs.unlinkSync(tempPromptFile); } catch {}
+      }
       if (tempCwd) {
         try { fs.rmSync(tempCwd, { recursive: true, force: true }); } catch {}
       }
