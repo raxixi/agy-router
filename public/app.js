@@ -505,6 +505,24 @@ function renderOverviewQuotas(items) {
         <div class="progress-track thin">
           <div class="progress-fill ${item.error ? "fill-err" : fill}" style="width:${hasPct ? pctVal : 0}%"></div>
         </div>
+        ${Array.isArray(item.buckets) && item.buckets.length ? `
+          <div class="quota-bucket-list" style="margin-top:6px">
+            ${item.buckets.map((b) => {
+              const bp = Number.isFinite(Number(b.percent)) ? Math.max(0, Math.min(100, Number(b.percent))) : 0;
+              const bFill = quotaFillClass(bp);
+              const bLabel = b.label || b.model || b.window || "Model";
+              return `
+                <div class="quota-bucket" style="padding:6px 8px">
+                  <div class="quota-bucket-top">
+                    <span class="quota-bucket-label">${esc(bLabel)}</span>
+                    <span class="quota-pct mono">${fmtPct(bp)}</span>
+                  </div>
+                  <div class="progress-track thin">
+                    <div class="progress-fill ${bFill}" style="width:${bp}%"></div>
+                  </div>
+                </div>`;
+            }).join("")}
+          </div>` : ""}
       </div>`;
   }).join("");
 }
