@@ -709,6 +709,10 @@ function renderQuotas(d) {
   }
 
   const list = $("quota-accounts-list");
+  if (!list) {
+    renderAccounts();
+    return;
+  }
   if (!accounts.length) {
     list.innerHTML = `<div class="card empty-state">${icon("users", "ico-lg")}<span>Belum ada akun terdaftar. Tambahkan di tab Akun &amp; Routing.</span></div>`;
     return;
@@ -1267,19 +1271,42 @@ function renderAccounts() {
   const idleBadge = $("strategy-idle-badge");
   if (idleBadge) idleBadge.classList.toggle("hidden", loggedInCount > 1);
 
+  const quotaById = new Map();
+  for (const qa of (state.quotas?.accounts || [])) {
+    if (qa?.id) quotaById.set(qa.id, qa);
+  }
+
   list.innerHTML = state.accounts.map((a) => {
     const isDef = Boolean(a.isDefault || a.id === "default");
     const enabled = a.enabled !== false;
     const cooling = a.coolingDownUntil && new Date(a.coolingDownUntil).getTime() > Date.now();
+    const qa = quotaById.get(a.id);
+    const qBuckets = Array.isArray(qa?.buckets) ? qa.buckets : [];
+    const avgPct = qa?.summary?.avgPercent ?? a.quotaSummary?.avgPercent;
+
     const badges = [
-      isDef ? `<span class="badge badge-primary">Default</span>` : `<span class="badge badge-neutral">Terisolasi</span>`,
-      !enabled ? `<span class="badge badge-neutral">Nonaktif</span>` : cooling ? `<span class="badge badge-warn">Cooldown</span>` : a.loggedIn === false ? `<span class="badge badge-err">Belum Login</span>` : `<span class="badge badge-ok">Siap</span>`
+      !enabled ? `<span class="badge badge-neutral">Off</span>` : cooling ? `<span class="badge badge-warn">Cooldown</span>` : a.loggedIn === false ? `<span class="badge badge-err">Login</span>` : `<span class="badge badge-ok">Aktif</span>`
     ];
     const planBadge = renderPlanBadge(a.tier || a.plan, a.tierSource);
     if (planBadge) badges.push(planBadge);
-    if (Number.isFinite(Number(a.quotaSummary?.avgPercent))) {
-      badges.push(`<span class="badge badge-neutral mono">Kuota ${fmtPct(a.quotaSummary.avgPercent)}</span>`);
+    if (Number.isFinite(Number(avgPct))) {
+      badges.push(`<span class="badge badge-neutral mono">${fmtPct(avgPct)}</span>`);
     }
+
+    const quotaHtml = qBuckets.length
+      ? `<div style="display:flex;flex-direction:column;gap:5px;margin-top:6px">${qBuckets.map((b) => {
+          const pct = Math.max(0, Math.min(100, Number(b.remainingPercent ?? b.percent ?? 0)));
+          const cls = healthClass(pct);
+          const lbl = esc(b.label || b.name || b.id || "Kuota");
+          const rst = b.resetAt ? fmtCountdown(b.resetAt) : (b.resetInSec ? fmtCountdown(new Date(Date.now() + b.resetInSec * 1000).toISOString()) : "");
+          return `<div style="display:flex;align-items:center;gap:8px;font-size:11.5px">
+            <span class="truncate" style="width:110px;color:var(--md-subtext)">${lbl}</span>
+            <div class="progress-track" style="flex:1;height:6px"><div class="progress-fill ${cls}" style="width:${pct}%"></div></div>
+            <span class="mono" style="min-width:36px;text-align:right">${fmtPct(pct)}</span>
+            ${rst ? `<span class="mono" style="color:var(--md-subtext);font-size:10.5px">${rst}</span>` : ""}
+          </div>`;
+        }).join("")}</div>`
+      : "";
 
     return `
       <div class="account-item">
@@ -1289,18 +1316,18 @@ function renderAccounts() {
             ${badges.join("")}
           </div>
           <div class="account-item-meta">
-            <span class="mono">${esc(a.id)}</span>
-            ${a.email ? ` · ${esc(a.email)}` : ""}
-            · Prioritas <strong class="mono">${esc(a.priority ?? 1)}</strong>
-            · Bobot <strong class="mono">${esc(a.weight ?? 1)}</strong>
-            · Request <strong class="mono">${fmtNum(a.totalRequests || 0)}</strong>
+            ${a.email ? `${esc(a.email)} · ` : ""}<span class="mono">${fmtNum(a.totalRequests || 0)} req</span>
           </div>
-          ${!isDef && a.profileDir ? `<div class="account-item-meta mono">Profil: ${esc(a.profileDir)}</div>` : ""}
-          ${cooling ? `<div class="text-sub" style="color:var(--md-on-warn-cont)">Cooldown sampai ${esc(fmtDateTime(a.coolingDownUntil))}${a.cooldownReason ? ` (${esc(a.cooldownReason)})` : ""}</div>` : ""}
-          ${a.lastError && !cooling ? `<div class="text-err" style="max-width:560px;white-space:pre-wrap;word-break:break-word">Error terakhir: ${escWithLinks(a.lastError)}</div>` : ""}
+          ${quotaHtml}
+          ${cooling ? `<div class="text-sub" style="color:var(--md-on-warn-cont)">Cooldown s/d ${esc(fmtDateTime(a.coolingDownUntil))}</div>` : ""}
+          ${a.lastError && !cooling ? `<div class="text-err" style="max-width:560px;white-space:pre-wrap;word-break:break-word">${escWithLinks(a.lastError)}</div>` : ""}
         </div>
 
         <div class="account-item-actions">
+          <button type="button" class="btn btn-tonal btn-xs" data-action="refresh-quota" data-account-id="${esc(a.id)}" title="Cek kuota">
+            ${icon("refresh", "ico-sm")}
+            <span>Kuota</span>
+          </button>
           <button type="button" class="btn btn-tonal btn-xs" data-action="test-account" data-account-id="${esc(a.id)}">
             ${icon("play", "ico-sm")}
             <span>Test</span>
@@ -1308,17 +1335,15 @@ function renderAccounts() {
           ${!isDef ? `
             <button type="button" class="btn ${a.loggedIn === false ? "btn-pri" : "btn-tonal"} btn-xs" data-action="start-account-login" data-account-id="${esc(a.id)}">
               ${icon("key", "ico-sm")}
-              <span>${a.loggedIn === false ? "Login" : "Login Ulang"}</span>
+              <span>${a.loggedIn === false ? "Login" : "Re-login"}</span>
             </button>` : ""}
           <button type="button" class="btn btn-tonal btn-xs" data-action="edit-account" data-account-id="${esc(a.id)}">
             ${icon("edit", "ico-sm")}
-            <span>Edit</span>
           </button>
           <button type="button" class="switch ${enabled ? "on" : ""}" role="switch" aria-checked="${enabled}" aria-label="Toggle akun" data-action="toggle-account" data-account-id="${esc(a.id)}" data-enabled="${enabled ? "1" : "0"}"></button>
           ${!isDef ? `
             <button type="button" class="btn btn-err btn-xs" data-action="delete-account" data-account-id="${esc(a.id)}" data-account-label="${esc(a.label || a.id)}">
               ${icon("trash", "ico-sm")}
-              <span>Hapus</span>
             </button>` : ""}
         </div>
       </div>`;
