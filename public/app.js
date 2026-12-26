@@ -425,7 +425,7 @@ async function loadOverview() {
     if ($("mob-version")) $("mob-version").textContent = verLabel;
     $("sb-agy-version").textContent = d.agyVersion ? `agy ${d.agyVersion}` : "agy CLI";
     $("ov-strategy-badge").textContent = `Strategi: ${d.routingStrategy || "-"}`;
-    $("ov-agy-badge").textContent = `agy ${d.agyVersion || "-"}`;
+    if ($("ov-agy-badge")) $("ov-agy-badge").textContent = `agy ${d.agyVersion || "-"}`;
 
     const st = d.stats || {};
     const q = d.quotas || {};
@@ -476,6 +476,7 @@ async function loadOverview() {
 
 function renderOverviewQuotas(items) {
   const box = $("ov-quota-summary");
+  if (!box) return;
   if (!box) return;
   if (!items.length) {
     box.innerHTML = `<div class="empty-state">${icon("gauge", "ico-lg")}<span>Belum ada data kuota. Buka tab Kuota lalu klik Refresh Aktif.</span></div>`;
@@ -1044,8 +1045,8 @@ async function loadKeys() {
 }
 
 function renderKeys() {
-  $("ep-openai-url").textContent = getOpenAiBaseUrl();
-  $("ep-anthropic-url").textContent = getAnthropicEndpoint();
+  if ($("ep-openai-url")) $("ep-openai-url").textContent = getOpenAiBaseUrl();
+  if ($("ep-anthropic-url")) $("ep-anthropic-url").textContent = getAnthropicEndpoint();
   $("r4x-base-url-inline").textContent = getOpenAiBaseUrl();
   $("keys-count-sub").textContent = `${state.keys.length} key tersimpan`;
 

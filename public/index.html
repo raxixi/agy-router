@@ -268,11 +268,9 @@
           <div class="page-header">
             <div>
               <h1 class="page-title">Ringkasan</h1>
-              <p class="page-sub">Gateway OpenAI &amp; Anthropic berbasis <span class="mono">agy</span> CLI.</p>
             </div>
             <div class="page-actions">
               <span id="ov-strategy-badge" class="badge badge-primary">Strategi: -</span>
-              <span id="ov-agy-badge" class="badge badge-neutral mono">agy -</span>
               <button type="button" class="btn btn-tonal btn-sm" data-action="refresh-overview">
                 <svg class="ico ico-sm"><use href="#i-refresh"/></svg>
                 <span>Muat Ulang</span>
@@ -367,16 +365,6 @@
               <div class="empty-state">Belum ada aktivitas.</div>
             </div>
           </div>
-
-          <details class="card" style="padding:12px 16px">
-            <summary style="cursor:pointer;font-weight:600;font-size:13.5px;color:var(--md-text);list-style:none;display:flex;align-items:center;justify-content:space-between">
-              <span>Ringkasan Kuota Akun</span>
-              <span class="badge badge-neutral mono" style="font-size:10px">opsional</span>
-            </summary>
-            <div id="ov-quota-summary" class="stack-sm" style="margin-top:12px">
-              <div class="empty-state">Memuat kuota...</div>
-            </div>
-          </details>
         </section>
 
         <!-- TAB 2: Kuota (Quota) -->
@@ -550,38 +538,6 @@
                 <svg class="ico ico-sm"><use href="#i-plus"/></svg>
                 <span>Buat API Key</span>
               </button>
-            </div>
-          </div>
-
-          <div class="grid-2">
-            <div class="card stack-sm">
-              <div class="row-between">
-                <span class="card-title"><svg class="ico ico-sm"><use href="#i-layers"/></svg>OpenAI-Compatible Base URL</span>
-                <span class="badge badge-ok">POST /chat/completions</span>
-              </div>
-              <p class="card-sub">OpenAI SDK · 9Router · R4xAssist</p>
-              <div class="endpoint-box">
-                <span id="ep-openai-url" class="endpoint-url">-</span>
-                <button type="button" class="btn btn-tonal btn-xs" data-action="copy-text-el" data-target="ep-openai-url">
-                  <svg class="ico ico-sm"><use href="#i-copy"/></svg>
-                  <span>Salin</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="card stack-sm">
-              <div class="row-between">
-                <span class="card-title"><svg class="ico ico-sm"><use href="#i-shield"/></svg>Anthropic Messages Endpoint</span>
-                <span class="badge badge-primary">POST /v1/messages</span>
-              </div>
-              <p class="card-sub">Messages API · Streaming SSE</p>
-              <div class="endpoint-box">
-                <span id="ep-anthropic-url" class="endpoint-url">-</span>
-                <button type="button" class="btn btn-tonal btn-xs" data-action="copy-text-el" data-target="ep-anthropic-url">
-                  <svg class="ico ico-sm"><use href="#i-copy"/></svg>
-                  <span>Salin</span>
-                </button>
-              </div>
             </div>
           </div>
 
