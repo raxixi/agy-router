@@ -355,33 +355,28 @@
             </div>
           </div>
 
-          <div class="grid-2-1">
-            <div class="card">
-              <div class="card-head">
-                <h2 class="card-title"><svg class="ico ico-sm"><use href="#i-gauge"/></svg>Ringkasan Kuota Akun</h2>
-                <button type="button" class="btn btn-ghost btn-xs" data-tab-jump="quota">
-                  <span>Lihat Semua</span>
-                  <svg class="ico ico-sm"><use href="#i-arrow-right"/></svg>
-                </button>
-              </div>
-              <div id="ov-quota-summary" class="stack-sm">
-                <div class="empty-state">Memuat kuota...</div>
-              </div>
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title"><svg class="ico ico-sm"><use href="#i-activity"/></svg>Aktivitas Terbaru</h2>
+              <button type="button" class="btn btn-ghost btn-xs" data-tab-jump="stats">
+                <span>Statistik</span>
+                <svg class="ico ico-sm"><use href="#i-arrow-right"/></svg>
+              </button>
             </div>
-
-            <div class="card">
-              <div class="card-head">
-                <h2 class="card-title"><svg class="ico ico-sm"><use href="#i-activity"/></svg>Aktivitas Terbaru</h2>
-                <button type="button" class="btn btn-ghost btn-xs" data-tab-jump="stats">
-                  <span>Statistik</span>
-                  <svg class="ico ico-sm"><use href="#i-arrow-right"/></svg>
-                </button>
-              </div>
-              <div id="ov-recent-activity" class="activity-list">
-                <div class="empty-state">Belum ada aktivitas.</div>
-              </div>
+            <div id="ov-recent-activity" class="activity-list">
+              <div class="empty-state">Belum ada aktivitas.</div>
             </div>
           </div>
+
+          <details class="card" style="padding:12px 16px">
+            <summary style="cursor:pointer;font-weight:600;font-size:13.5px;color:var(--md-text);list-style:none;display:flex;align-items:center;justify-content:space-between">
+              <span>Ringkasan Kuota Akun</span>
+              <span class="badge badge-neutral mono" style="font-size:10px">opsional</span>
+            </summary>
+            <div id="ov-quota-summary" class="stack-sm" style="margin-top:12px">
+              <div class="empty-state">Memuat kuota...</div>
+            </div>
+          </details>
         </section>
 
         <!-- TAB 2: Kuota (Quota) -->
@@ -488,20 +483,26 @@
             </div>
           </div>
 
-          <div class="grid-3">
-            <div class="card">
-              <div class="card-head"><h2 class="card-title">Per Model</h2></div>
-              <div id="st-by-model" class="table-wrap"><div class="empty-state">Belum ada data.</div></div>
+          <details class="card" style="padding:14px 16px">
+            <summary style="cursor:pointer;font-weight:600;font-size:13.5px;color:var(--md-text);list-style:none;display:flex;align-items:center;justify-content:space-between">
+              <span>Breakdown Detail (Per Model, Akun &amp; API Key)</span>
+              <span class="badge badge-neutral mono" style="font-size:10px">buka</span>
+            </summary>
+            <div class="grid-3" style="margin-top:14px">
+              <div class="card">
+                <div class="card-head"><h2 class="card-title">Per Model</h2></div>
+                <div id="st-by-model" class="table-wrap"><div class="empty-state">Belum ada data.</div></div>
+              </div>
+              <div class="card">
+                <div class="card-head"><h2 class="card-title">Per Akun</h2></div>
+                <div id="st-by-account" class="table-wrap"><div class="empty-state">Belum ada data.</div></div>
+              </div>
+              <div class="card">
+                <div class="card-head"><h2 class="card-title">Per API Key</h2></div>
+                <div id="st-by-key" class="table-wrap"><div class="empty-state">Belum ada data.</div></div>
+              </div>
             </div>
-            <div class="card">
-              <div class="card-head"><h2 class="card-title">Per Akun</h2></div>
-              <div id="st-by-account" class="table-wrap"><div class="empty-state">Belum ada data.</div></div>
-            </div>
-            <div class="card">
-              <div class="card-head"><h2 class="card-title">Per API Key</h2></div>
-              <div id="st-by-key" class="table-wrap"><div class="empty-state">Belum ada data.</div></div>
-            </div>
-          </div>
+          </details>
 
           <div class="card stack-sm">
             <div class="card-head" style="margin-bottom:4px">
@@ -631,37 +632,38 @@
             </div>
           </div>
 
-          <div class="card stack-sm">
-            <div class="card-head" style="margin-bottom:2px">
-              <div>
-                <h2 class="card-title"><svg class="ico ico-sm"><use href="#i-terminal"/></svg>Snippet Integrasi</h2>
-                <p class="card-sub">Ganti <span class="mono">AGY_ROUTER_API_KEY</span> dengan key aktif.</p>
+          <details class="card" style="padding:14px 16px">
+            <summary style="cursor:pointer;font-weight:600;font-size:13.5px;color:var(--md-text);list-style:none;display:flex;align-items:center;justify-content:space-between">
+              <span>Contoh Kode &amp; Snippet Integrasi</span>
+              <span class="badge badge-neutral mono" style="font-size:10px">buka</span>
+            </summary>
+            <div class="stack-sm" style="margin-top:14px">
+              <p class="card-sub">Ganti <span class="mono">AGY_ROUTER_API_KEY</span> dengan key aktif.</p>
+              <div class="segmented" role="tablist" aria-label="Tab snippet integrasi">
+                <button type="button" class="seg-btn active" data-snippet="curlOpenai">cURL (OpenAI)</button>
+                <button type="button" class="seg-btn" data-snippet="curlAnthropic">cURL (Anthropic)</button>
+                <button type="button" class="seg-btn" data-snippet="pythonOpenai">Python SDK</button>
+                <button type="button" class="seg-btn" data-snippet="customClient">9Router / Client</button>
+                <button type="button" class="seg-btn" data-snippet="r4xassist">R4xAssist</button>
+              </div>
+              <div id="snippet-r4x-note" class="notice notice-info hidden">
+                <svg class="ico" style="margin-top:1px"><use href="#i-smartphone"/></svg>
+                <div>
+                  <strong>Langkah cepat di R4xAssist:</strong> Buka <strong>Pengaturan → Koneksi / Provider → Custom OpenAI-Compatible</strong>, tempel <strong>Base URL</strong> (<span class="mono" id="r4x-base-url-inline">-</span>), masukkan API Key <span class="mono">agyr-...</span>, lalu tekan ambil daftar model otomatis dari <span class="mono">/v1/models</span>.
+                </div>
+              </div>
+              <div class="code-panel">
+                <div class="code-panel-head">
+                  <span id="snippet-title">cURL (OpenAI)</span>
+                  <button type="button" class="btn btn-tonal btn-xs" data-action="copy-text-el" data-target="snippet-code">
+                    <svg class="ico ico-sm"><use href="#i-copy"/></svg>
+                    <span>Salin Snippet</span>
+                  </button>
+                </div>
+                <pre id="snippet-code" class="code-pre">Memuat snippet...</pre>
               </div>
             </div>
-            <div class="segmented" role="tablist" aria-label="Tab snippet integrasi">
-              <button type="button" class="seg-btn active" data-snippet="curlOpenai">cURL (OpenAI)</button>
-              <button type="button" class="seg-btn" data-snippet="curlAnthropic">cURL (Anthropic)</button>
-              <button type="button" class="seg-btn" data-snippet="pythonOpenai">Python SDK</button>
-              <button type="button" class="seg-btn" data-snippet="customClient">9Router / Client</button>
-              <button type="button" class="seg-btn" data-snippet="r4xassist">R4xAssist</button>
-            </div>
-            <div id="snippet-r4x-note" class="notice notice-info hidden">
-              <svg class="ico" style="margin-top:1px"><use href="#i-smartphone"/></svg>
-              <div>
-                <strong>Langkah cepat di R4xAssist:</strong> Buka <strong>Pengaturan → Koneksi / Provider → Custom OpenAI-Compatible</strong>, tempel <strong>Base URL</strong> (<span class="mono" id="r4x-base-url-inline">-</span>), masukkan API Key <span class="mono">agyr-...</span>, lalu tekan ambil daftar model otomatis dari <span class="mono">/v1/models</span>.
-              </div>
-            </div>
-            <div class="code-panel">
-              <div class="code-panel-head">
-                <span id="snippet-title">cURL (OpenAI)</span>
-                <button type="button" class="btn btn-tonal btn-xs" data-action="copy-text-el" data-target="snippet-code">
-                  <svg class="ico ico-sm"><use href="#i-copy"/></svg>
-                  <span>Salin Snippet</span>
-                </button>
-              </div>
-              <pre id="snippet-code" class="code-pre">Memuat snippet...</pre>
-            </div>
-          </div>
+          </details>
         </section>
 
         <!-- TAB 5: Akun & Routing -->
